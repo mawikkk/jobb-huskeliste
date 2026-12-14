@@ -96,6 +96,8 @@ function visSkjerm() {
       aktivJobbId = id;
       skjerm = "jobb";
     }
+  } else if (hash === "#materiell") {
+    skjerm = "materiell";
   }
 
   document.querySelectorAll(".skjerm").forEach(function (s) {
@@ -104,13 +106,54 @@ function visSkjerm() {
   lukkArk();
   window.scrollTo(0, 0);
 
+  // Riktig fane i bunnmenyen lyser (en jobb hører til "Jobber")
+  const menyvalg = skjerm === "jobb" ? "jobber" : skjerm;
+  document.querySelectorAll(".bunnmeny a").forEach(function (a) {
+    a.classList.toggle("aktiv", a.dataset.skjerm === menyvalg);
+  });
+
+  // + finnes ikke på den samlede materiallisten (materiell legges inn per jobb)
+  document.querySelector(".pluss").hidden = skjerm === "materiell";
+
   if (skjerm === "jobb") {
     document.getElementById("fane-oppgaver").checked = true;
     visJobb(true);
   } else {
     aktivJobbId = null;
-    visJobber(true);
+    if (skjerm === "materiell") visSamletMateriell();
+    visJobber(true);  // holder også telleren i bunnmenyen oppdatert
   }
+}
+
+
+// ===== Samlet materialliste =====
+
+function visSamletMateriell() {
+  const linjer = samletMateriell();
+  const antallJobber = aktiveJobber().filter(function (j) { return j.materiell.length; }).length;
+
+  document.getElementById("samlet-oppsummering").innerHTML = linjer.length
+    ? '<b class="tall">' + linjer.length + "</b> " + (linjer.length === 1 ? "linje" : "linjer") +
+      " fra " + antallJobber + (antallJobber === 1 ? " jobb" : " jobber")
+    : "";
+  document.getElementById("tom-samlet").hidden = linjer.length > 0;
+
+  tegnListe(document.getElementById("samlet-materiell"), linjer, function (linje) {
+    // Under navnet: hvilke jobber det trengs til, i jobbens farge.
+    // Kommer det fra flere jobber, vises antallet per jobb.
+    const fra = linje.fra.map(function (f) {
+      const tekst = trygg(f.jobb.navn) + (linje.fra.length > 1 ? " " + visAntall({ antall: f.antall, enhet: linje.enhet }) : "");
+      return '<span class="fra-jobb jf-' + f.jobb.farge + '">' + tekst + "</span>";
+    }).join(" · ");
+
+    return '<div class="materialrad">' +
+        '<span class="rad-tekst">' +
+          '<span class="tittel">' + trygg(linje.navn) + "</span>" +
+          '<span class="detalj">' + fra + "</span>" +
+        "</span>" +
+        '<span class="antall">' + visAntall(linje) + "</span>" +
+      "</div>";
+  }, true);
 }
 
 window.addEventListener("hashchange", visSkjerm);

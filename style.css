@@ -496,6 +496,10 @@ h1 {
 }
 button.materialrad:active { opacity: .6; }
 
+/* Samlet materialliste: antall i aksentfarge, jobbene i sine farger under navnet */
+#samlet-materiell .antall { color: var(--aksent); align-self: flex-start; margin-top: 1px; }
+.fra-jobb { color: var(--lys); }
+
 /* Antall + enhet på én rad i materiell-arket */
 .antall-rad {
   display: flex;

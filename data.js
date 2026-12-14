@@ -152,6 +152,27 @@ function slettMateriell(jobbId, materiellId) {
   });
 }
 
+// Samlet materialliste: alle aktive jobber lagt sammen.
+// Like linjer (samme navn og enhet) blir én linje med summen.
+// Hver linje husker hvilke jobber den kommer fra.
+function samletMateriell() {
+  const linjer = [];
+  aktiveJobber().forEach(function (jobb) {
+    jobb.materiell.forEach(function (m) {
+      const nokkel = encodeURIComponent(m.navn.toLowerCase() + "|" + m.enhet);  // trygg som id
+      let linje = linjer.find(function (l) { return l.id === nokkel; });
+      if (!linje) {
+        linje = { id: nokkel, navn: m.navn, enhet: m.enhet, antall: 0, fra: [] };
+        linjer.push(linje);
+      }
+      linje.antall = rundAv(linje.antall + m.antall);
+      linje.fra.push({ jobb: jobb, antall: m.antall });
+    });
+  });
+  // Alfabetisk, så det er lett å finne i bilen eller på lageret
+  return linjer.sort(function (a, b) { return a.navn.localeCompare(b.navn, "nb"); });
+}
+
 // Unngå tall som 0.30000000000000004
 function rundAv(tall) {
   return Math.round(tall * 100) / 100;

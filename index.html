@@ -84,6 +84,23 @@
     </div>
   </main>
 
+  <!-- ============ SKJERM: SAMLET MATERIELL (alle aktive jobber) ============ -->
+  <main class="skjerm" id="materiell">
+    <header class="topp">
+      <p class="etikett">Alle aktive jobber</p>
+      <h1>Materiell</h1>
+      <p class="undertekst" id="samlet-oppsummering"></p>
+    </header>
+
+    <ul class="liste" id="samlet-materiell"></ul>
+
+    <div class="tomt" id="tom-samlet" hidden>
+      <svg class="ikon"><use href="#i-boks"/></svg>
+      <p class="tomt-tittel">Ingen materiell</p>
+      <p class="tomt-tekst">Legg til materiell inne i en jobb</p>
+    </div>
+  </main>
+
   <!-- ============ SKJERM: EN JOBB (fylles av app.js) ============ -->
   <main class="skjerm" id="jobb">
     <header class="topp">
@@ -198,8 +215,8 @@
 
   <!-- Bunnmeny -->
   <nav class="bunnmeny">
-    <a href="#jobber" class="aktiv"><svg class="ikon"><use href="#i-liste"/></svg><span>Jobber<sup class="tall" id="antall-aktive"></sup></span></a>
-    <a href="#"><svg class="ikon"><use href="#i-boks"/></svg><span>Materiell</span></a>
+    <a href="#jobber" data-skjerm="jobber" class="aktiv"><svg class="ikon"><use href="#i-liste"/></svg><span>Jobber<sup class="tall" id="antall-aktive"></sup></span></a>
+    <a href="#materiell" data-skjerm="materiell"><svg class="ikon"><use href="#i-boks"/></svg><span>Materiell</span></a>
     <a href="#"><svg class="ikon"><use href="#i-hake"/></svg><span>Fullført</span></a>
   </nav>
 

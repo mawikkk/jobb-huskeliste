@@ -104,7 +104,7 @@
   <!-- ============ SKJERM: EN JOBB (fylles av app.js) ============ -->
   <main class="skjerm" id="jobb">
     <header class="topp">
-      <a class="tilbake" href="#jobber"><svg class="ikon"><use href="#i-tilbake"/></svg>Jobber</a>
+      <a class="tilbake" id="jobb-tilbake" href="#jobber"><svg class="ikon"><use href="#i-tilbake"/></svg><span>Jobber</span></a>
 
       <div class="jobbtopp">
         <span class="jobbikon stor" id="jobb-ikon"></span>
@@ -145,6 +145,30 @@
         <p class="tomt-tittel">Ingen materiell ennå</p>
         <p class="tomt-tekst">Trykk + for å legge til</p>
       </div>
+    </div>
+
+    <!-- Nederst i jobben -->
+    <div class="jobbhandlinger">
+      <button class="knapp-ferdig" type="button" id="marker-ferdig"><svg class="ikon"><use href="#i-hake"/></svg>Marker jobben som ferdig</button>
+      <button class="knapp-ferdig" type="button" id="gjenopprett-jobb" hidden><svg class="ikon"><use href="#i-angre"/></svg>Flytt tilbake til aktive</button>
+      <button class="knapp-ferdig fare" type="button" id="slett-jobb" hidden>Slett jobben</button>
+    </div>
+  </main>
+
+  <!-- ============ SKJERM: FULLFØRT ============ -->
+  <main class="skjerm" id="fullfort">
+    <header class="topp">
+      <p class="etikett">Arkiv</p>
+      <h1>Fullført</h1>
+      <p class="undertekst" id="fullfort-oppsummering"></p>
+    </header>
+
+    <ul class="liste" id="fullfort-liste"></ul>
+
+    <div class="tomt" id="tom-fullfort" hidden>
+      <svg class="ikon"><use href="#i-hake"/></svg>
+      <p class="tomt-tittel">Ingen fullførte jobber</p>
+      <p class="tomt-tekst">Ferdige jobber havner her</p>
     </div>
   </main>
 
@@ -217,7 +241,7 @@
   <nav class="bunnmeny">
     <a href="#jobber" data-skjerm="jobber" class="aktiv"><svg class="ikon"><use href="#i-liste"/></svg><span>Jobber<sup class="tall" id="antall-aktive"></sup></span></a>
     <a href="#materiell" data-skjerm="materiell"><svg class="ikon"><use href="#i-boks"/></svg><span>Materiell</span></a>
-    <a href="#"><svg class="ikon"><use href="#i-hake"/></svg><span>Fullført</span></a>
+    <a href="#fullfort" data-skjerm="fullfort"><svg class="ikon"><use href="#i-hake"/></svg><span>Fullført</span></a>
   </nav>
 
   <script src="data.js"></script>

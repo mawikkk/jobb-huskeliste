@@ -78,6 +78,14 @@ function endreJobb(id, endring) {
   return jobb;
 }
 
+// Marker jobben som ferdig (flyttes til Fullført) eller tilbake til aktiv.
+function settJobbFerdig(id, ferdig) {
+  endreJobb(id, function (jobb) {
+    jobb.ferdig = ferdig;
+    jobb.ferdigDato = ferdig ? Date.now() : null;
+  });
+}
+
 // Slett én jobb for godt.
 function slettJobb(id) {
   const data = lesData();

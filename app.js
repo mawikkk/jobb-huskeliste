@@ -98,6 +98,8 @@ function visSkjerm() {
     }
   } else if (hash === "#materiell") {
     skjerm = "materiell";
+  } else if (hash === "#fullfort") {
+    skjerm = "fullfort";
   }
 
   document.querySelectorAll(".skjerm").forEach(function (s) {
@@ -106,14 +108,16 @@ function visSkjerm() {
   lukkArk();
   window.scrollTo(0, 0);
 
-  // Riktig fane i bunnmenyen lyser (en jobb hører til "Jobber")
-  const menyvalg = skjerm === "jobb" ? "jobber" : skjerm;
+  // Riktig fane i bunnmenyen lyser. En jobb hører til "Jobber", eller "Fullført" hvis den er ferdig.
+  const ferdigJobb = skjerm === "jobb" && finnJobb(aktivJobbId).ferdig;
+  let menyvalg = skjerm;
+  if (skjerm === "jobb") menyvalg = ferdigJobb ? "fullfort" : "jobber";
   document.querySelectorAll(".bunnmeny a").forEach(function (a) {
     a.classList.toggle("aktiv", a.dataset.skjerm === menyvalg);
   });
 
-  // + finnes ikke på den samlede materiallisten (materiell legges inn per jobb)
-  document.querySelector(".pluss").hidden = skjerm === "materiell";
+  // + bare der man legger inn noe: jobblista og aktive jobber
+  document.querySelector(".pluss").hidden = !(skjerm === "jobber" || (skjerm === "jobb" && !ferdigJobb));
 
   if (skjerm === "jobb") {
     document.getElementById("fane-oppgaver").checked = true;
@@ -121,8 +125,29 @@ function visSkjerm() {
   } else {
     aktivJobbId = null;
     if (skjerm === "materiell") visSamletMateriell();
+    if (skjerm === "fullfort") visFullfort();
     visJobber(true);  // holder også telleren i bunnmenyen oppdatert
   }
+}
+
+
+// ===== Fullført =====
+
+function visFullfort() {
+  // Sist ferdige øverst
+  const jobber = alleJobber()
+    .filter(function (j) { return j.ferdig; })
+    .sort(function (a, b) { return (b.ferdigDato || 0) - (a.ferdigDato || 0); });
+
+  document.getElementById("fullfort-oppsummering").textContent = jobber.length
+    ? jobber.length + (jobber.length === 1 ? " jobb" : " jobber")
+    : "";
+  document.getElementById("tom-fullfort").hidden = jobber.length > 0;
+
+  tegnListe(document.getElementById("fullfort-liste"), jobber, function (jobb) {
+    const dato = new Date(jobb.ferdigDato || jobb.opprettet).toLocaleDateString("nb-NO", { day: "numeric", month: "short" });
+    return jobbRad(jobb, "Ferdig " + dato + " · " + typeTekst(jobb), "ferdigjobb");
+  }, true);
 }
 
 
@@ -188,28 +213,31 @@ function visJobber(animerAlle) {
   document.getElementById("tom-jobber").hidden = jobber.length > 0;
 
   tegnListe(document.getElementById("jobbliste"), jobber, function (jobb) {
-    const f = fremdrift(jobb);
-    const prosjekt = erProsjekt(jobb);
-
     let detalj = typeTekst(jobb);
-    if (!prosjekt && jobb.adresse) detalj += " · " + trygg(jobb.adresse);
-
-    let pille = "";
-    if (f.total > 0 && f.gjort === f.total) {
-      pille = '<span class="pille ferdig" aria-label="Alt gjort">' + ikon("hake") + "</span>";
-    } else if (f.total > 0) {
-      pille = '<span class="pille">' + f.gjort + "/" + f.total + "</span>";
-    }
-
-    return '<a class="jobbrad jf-' + jobb.farge + '" href="#jobb=' + jobb.id + '">' +
-        '<span class="jobbikon">' + ikon(prosjekt ? "bygg" : "hus") + "</span>" +
-        '<span class="rad-tekst">' +
-          '<span class="tittel">' + trygg(jobb.navn) + "</span>" +
-          '<span class="detalj">' + detalj + "</span>" +
-        "</span>" +
-        pille +
-      "</a>";
+    if (!erProsjekt(jobb) && jobb.adresse) detalj += " · " + jobb.adresse;
+    return jobbRad(jobb, detalj, "");
   }, animerAlle);
+}
+
+// Én rad i jobblista / fullført-lista: ikon, navn, detalj, fremdriftspille
+function jobbRad(jobb, detalj, ekstraKlasse) {
+  const f = fremdrift(jobb);
+
+  let pille = "";
+  if (f.total > 0 && f.gjort === f.total) {
+    pille = '<span class="pille ferdig" aria-label="Alt gjort">' + ikon("hake") + "</span>";
+  } else if (f.total > 0) {
+    pille = '<span class="pille">' + f.gjort + "/" + f.total + "</span>";
+  }
+
+  return '<a class="jobbrad jf-' + jobb.farge + " " + ekstraKlasse + '" href="#jobb=' + jobb.id + '">' +
+      '<span class="jobbikon">' + ikon(erProsjekt(jobb) ? "bygg" : "hus") + "</span>" +
+      '<span class="rad-tekst">' +
+        '<span class="tittel">' + trygg(jobb.navn) + "</span>" +
+        '<span class="detalj">' + trygg(detalj) + "</span>" +
+      "</span>" +
+      pille +
+    "</a>";
 }
 
 
@@ -223,7 +251,15 @@ function visJobb(animerAlle) {
   document.getElementById("jobb").className = "skjerm vis jf-" + jobb.farge;
 
   document.getElementById("jobb-ikon").innerHTML = ikon(erProsjekt(jobb) ? "bygg" : "hus");
-  document.getElementById("jobb-etikett").textContent = typeTekst(jobb);
+  document.getElementById("jobb-etikett").textContent = (jobb.ferdig ? "Fullført · " : "") + typeTekst(jobb);
+
+  // Tilbake-lenke og knapper nederst avhenger av om jobben er ferdig
+  const tilbake = document.getElementById("jobb-tilbake");
+  tilbake.href = jobb.ferdig ? "#fullfort" : "#jobber";
+  tilbake.lastChild.textContent = jobb.ferdig ? "Fullført" : "Jobber";
+  document.getElementById("marker-ferdig").hidden = jobb.ferdig;
+  document.getElementById("gjenopprett-jobb").hidden = !jobb.ferdig;
+  document.getElementById("slett-jobb").hidden = !jobb.ferdig;
   document.getElementById("jobb-navn").textContent = jobb.navn;
   const adresse = document.getElementById("jobb-adresse");
   adresse.textContent = jobb.adresse;
@@ -318,6 +354,30 @@ oppgaveBoks.addEventListener("change", function (hendelse) {
 oppgaveBoks.addEventListener("click", function (hendelse) {
   const knapp = hendelse.target.closest(".oppgave-tekst");
   if (knapp) apneRediger(knapp.dataset.id);
+});
+
+
+// ===== Jobb ferdig / tilbake / slett =====
+
+document.getElementById("marker-ferdig").addEventListener("click", function () {
+  const f = fremdrift(finnJobb(aktivJobbId));
+  if (f.gjort < f.total) {
+    const igjen = f.total - f.gjort;
+    if (!confirm(igjen + (igjen === 1 ? " oppgave" : " oppgaver") + " er ikke huket av. Marker jobben som ferdig likevel?")) return;
+  }
+  settJobbFerdig(aktivJobbId, true);
+  location.hash = "#jobber";
+});
+
+document.getElementById("gjenopprett-jobb").addEventListener("click", function () {
+  settJobbFerdig(aktivJobbId, false);
+  location.hash = "#jobber";
+});
+
+document.getElementById("slett-jobb").addEventListener("click", function () {
+  if (!confirm("Slette jobben for godt? Dette kan ikke angres.")) return;
+  slettJobb(aktivJobbId);
+  location.hash = "#fullfort";
 });
 
 

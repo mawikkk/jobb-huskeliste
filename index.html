@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0D1320">
+  <title>Jobber</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- STEG 1: Bare design med fake data. Ingenting lagres ennå. -->
+
+  <!-- Ikoner (Lucide-stil). Tegnes én gang her, brukes med <use href="#i-..."> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-hus" viewBox="0 0 24 24">
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    </symbol>
+    <symbol id="i-bygg" viewBox="0 0 24 24">
+      <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/>
+      <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>
+      <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/>
+      <path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>
+    </symbol>
+    <symbol id="i-liste" viewBox="0 0 24 24">
+      <path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>
+      <path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/>
+    </symbol>
+    <symbol id="i-boks" viewBox="0 0 24 24">
+      <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/>
+      <path d="M12 22V12"/>
+      <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/>
+      <path d="m7.5 4.27 9 5.19"/>
+    </symbol>
+    <symbol id="i-hake" viewBox="0 0 24 24">
+      <path d="M20 6 9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-tilbake" viewBox="0 0 24 24">
+      <path d="m15 18-6-6 6-6"/>
+    </symbol>
+    <symbol id="i-pluss" viewBox="0 0 24 24">
+      <path d="M5 12h14"/><path d="M12 5v14"/>
+    </symbol>
+  </svg>
+
+  <!-- ============ SKJERM: JOBBER (startskjerm) ============ -->
+  <main class="skjerm" id="jobber">
+    <header class="topp">
+      <p class="etikett">Mandag 14. desember</p>
+      <h1>Jobber</h1>
+      <p class="undertekst">4 aktive · <b class="tall">4 av 14</b> gjort</p>
+      <div class="stripe"><i style="--p: 29%"></i></div>
+    </header>
+
+    <ul class="liste">
+      <li>
+        <a class="jobbrad jf-1" href="#jobb">
+          <span class="jobbikon"><svg class="ikon"><use href="#i-hus"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Fru Hansen</span>
+            <span class="detalj">Service · Storgata 5</span>
+          </span>
+          <span class="pille">1/3</span>
+        </a>
+      </li>
+      <li>
+        <a class="jobbrad jf-2" href="#jobb">
+          <span class="jobbikon"><svg class="ikon"><use href="#i-bygg"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Nybygg Fjellveien 12</span>
+            <span class="detalj">Prosjekt · 3 områder</span>
+          </span>
+          <span class="pille">1/6</span>
+        </a>
+      </li>
+      <li>
+        <a class="jobbrad jf-3" href="#jobb">
+          <span class="jobbikon"><svg class="ikon"><use href="#i-hus"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Kiwi Lade</span>
+            <span class="detalj">Service · Haakon VIIs gate 9</span>
+          </span>
+          <!-- 100 % ferdig: fylt pille med hake -->
+          <span class="pille ferdig" aria-label="1/1 ferdig"><svg class="ikon"><use href="#i-hake"/></svg></span>
+        </a>
+      </li>
+      <li>
+        <a class="jobbrad jf-4" href="#jobb">
+          <span class="jobbikon"><svg class="ikon"><use href="#i-hus"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Bytte sikringsskap, Olsen</span>
+            <span class="detalj">Service</span>
+          </span>
+          <span class="pille">1/4</span>
+        </a>
+      </li>
+    </ul>
+  </main>
+
+  <!-- ============ SKJERM: TOM (ingen jobber). Se den med index.html#tom ============ -->
+  <main class="skjerm" id="tom">
+    <header class="topp">
+      <p class="etikett">Mandag 14. desember</p>
+      <h1>Jobber</h1>
+      <p class="undertekst">0 aktive</p>
+    </header>
+    <div class="tomt">
+      <svg class="ikon"><use href="#i-liste"/></svg>
+      <p class="tomt-tittel">Ingen aktive jobber</p>
+      <p class="tomt-tekst">Trykk + for å legge til</p>
+    </div>
+  </main>
+
+  <!-- ============ SKJERM: EN JOBB ============ -->
+  <main class="skjerm jf-2" id="jobb">
+    <header class="topp">
+      <a class="tilbake" href="#jobber"><svg class="ikon"><use href="#i-tilbake"/></svg>Jobber</a>
+
+      <div class="jobbtopp">
+        <span class="jobbikon stor"><svg class="ikon"><use href="#i-bygg"/></svg></span>
+        <div class="rad-tekst">
+          <p class="etikett">Prosjekt · 3 områder</p>
+          <h2 class="jobbnavn">Nybygg Fjellveien 12</h2>
+          <span class="detalj">Fjellveien 12, Trondheim</span>
+        </div>
+      </div>
+
+      <div class="framdrift">
+        <div class="tekstlinje"><span><b class="tall">1 av 6</b> gjort</span><span class="tall">17 %</span></div>
+        <div class="stripe"><i style="--p: 17%"></i></div>
+      </div>
+    </header>
+
+    <!-- Faner: Oppgaver / Materiell -->
+    <input type="radio" name="fane" id="fane-oppgaver" class="skjult" checked>
+    <input type="radio" name="fane" id="fane-materiell" class="skjult">
+    <nav class="faner">
+      <label for="fane-oppgaver">Oppgaver <span class="antall-liten">6</span></label>
+      <label for="fane-materiell">Materiell <span class="antall-liten">5</span></label>
+    </nav>
+
+    <!-- Fane: Oppgaver. Trykk for å huke av (lagres ikke ennå). -->
+    <div class="panel panel-oppgaver">
+
+      <h3 class="omrade"><span>Slusa</span><span class="tall">0/2</span></h3>
+      <ul class="liste">
+        <li><label class="oppgave">
+          <input type="checkbox" class="skjult avkrysning">
+          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Bor ut kabler</span>
+            <span class="detalj">4 stk, 16 mm hull</span>
+          </span>
+        </label></li>
+        <li><label class="oppgave">
+          <input type="checkbox" class="skjult avkrysning">
+          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Monter kortleser ved dør</span>
+          </span>
+        </label></li>
+      </ul>
+
+      <h3 class="omrade"><span>Kontor 104</span><span class="tall">1/2</span></h3>
+      <ul class="liste">
+        <li><label class="oppgave">
+          <input type="checkbox" class="skjult avkrysning">
+          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Flytt detektor</span>
+            <span class="detalj">Ca. 1 m mot vinduet</span>
+          </span>
+        </label></li>
+        <li><label class="oppgave">
+          <input type="checkbox" class="skjult avkrysning" checked>
+          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Mål opp kabellengde til stikk</span>
+            <span class="detalj">Kabellengde 18 m</span>
+          </span>
+        </label></li>
+      </ul>
+
+      <h3 class="omrade"><span>Gang 1. etasje</span><span class="tall">0/2</span></h3>
+      <ul class="liste">
+        <li><label class="oppgave">
+          <input type="checkbox" class="skjult avkrysning">
+          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Monter kabelkanal langs veggen</span>
+          </span>
+        </label></li>
+        <li><label class="oppgave">
+          <input type="checkbox" class="skjult avkrysning">
+          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
+          <span class="rad-tekst">
+            <span class="tittel">Sjekk om det er overspenningsvern i fordelingen</span>
+          </span>
+        </label></li>
+      </ul>
+
+      <button class="knapp-ferdig" type="button"><svg class="ikon"><use href="#i-hake"/></svg>Marker jobben som ferdig</button>
+    </div>
+
+    <!-- Fane: Materiell -->
+    <div class="panel panel-materiell">
+      <ul class="liste">
+        <li class="materialrad"><span class="tittel">PFSP 3G1,5</span><span class="antall">25 m</span></li>
+        <li class="materialrad"><span class="tittel">Kabelkanal 60x60</span><span class="antall">6 m</span></li>
+        <li class="materialrad"><span class="tittel">Røykdetektor</span><span class="antall">1 stk</span></li>
+        <li class="materialrad"><span class="tittel">Overspenningsvern</span><span class="antall">1 stk</span></li>
+        <li class="materialrad"><span class="tittel">Strips</span><span class="antall">1 pk</span></li>
+      </ul>
+    </div>
+  </main>
+
+  <!-- + knapp nederst ved tommelen -->
+  <button class="pluss" type="button" aria-label="Legg til"><svg class="ikon"><use href="#i-pluss"/></svg></button>
+
+  <!-- Bunnmeny -->
+  <nav class="bunnmeny">
+    <a href="#jobber" class="aktiv"><svg class="ikon"><use href="#i-liste"/></svg><span>Jobber<sup class="tall">4</sup></span></a>
+    <a href="#"><svg class="ikon"><use href="#i-boks"/></svg><span>Materiell</span></a>
+    <a href="#"><svg class="ikon"><use href="#i-hake"/></svg><span>Fullført</span></a>
+  </nav>
+
+</body>
+</html>

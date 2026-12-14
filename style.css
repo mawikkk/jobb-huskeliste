@@ -1,0 +1,463 @@
+/* ===== Farger ===== */
+:root {
+  color-scheme: dark;
+  --bakgrunn: #0D1320;
+  --flate: #131B2B;          /* ark, faner, bunnmeny */
+  --linje: #1A2335;          /* skillelinjer */
+  --tekst: #E8EEF8;
+  --tekst-svak: #7A869E;     /* sekundærtekst */
+  --tekst-svakest: #4E5A72;  /* tredje nivå: tellere, tomme ringer */
+  --aksent: #7FB2FF;         /* + knapp, aktiv fane */
+  --aksent-tekst: #0D1320;
+  --aksent-dis: color-mix(in srgb, var(--aksent) 12%, transparent);
+
+  --trykk: 48px;             /* minste trykkflate (hansker) */
+  --meny: 64px;              /* høyde på bunnmenyen */
+}
+
+/* Jobbfarger: --lys = ikon/tekst, --mork = bakgrunnsflate. Gis i rekkefølge. */
+.jf-1 { --lys: #7FB2FF; --mork: #16233D; }  /* blå */
+.jf-2 { --lys: #C3A6F5; --mork: #2A2338; }  /* lilla */
+.jf-3 { --lys: #F5B97A; --mork: #33261A; }  /* rav */
+.jf-4 { --lys: #8FD4B0; --mork: #17302A; }  /* grønn */
+.jf-5 { --lys: #F29CA8; --mork: #3A1E26; }  /* rosa */
+
+/* ===== Grunnoppsett ===== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  background: var(--bakgrunn);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--tekst);
+  background: var(--bakgrunn);
+  -webkit-font-smoothing: antialiased;
+  max-width: 600px;
+  margin: 0 auto;
+  padding-bottom: calc(var(--meny) + 96px + env(safe-area-inset-bottom));
+}
+
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+ul { list-style: none; }
+b { font-weight: 600; color: var(--tekst); }
+
+.skjult { position: absolute; opacity: 0; pointer-events: none; }
+.tall { font-variant-numeric: tabular-nums; }
+
+/* Strek-ikoner */
+.ikon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ===== Skjermer ===== */
+/* Én skjerm om gangen. Jobber vises som standard (midlertidig, før JavaScript). */
+.skjerm { display: none; }
+.skjerm:target { display: block; }
+body:not(:has(.skjerm:target)) #jobber { display: block; }
+
+/* ===== Animasjoner ===== */
+/* Innholdet glir rolig inn når en skjerm vises, rad for rad. */
+@keyframes inn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes fyll { from { width: 0; } }
+@keyframes pop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+.topp,
+.faner,
+.liste > li,
+.omrade,
+.tomt { animation: inn .45s cubic-bezier(.2, .7, .2, 1) both; }
+
+.faner                 { animation-delay: .06s; }
+.liste > li:nth-child(1) { animation-delay: .08s; }
+.liste > li:nth-child(2) { animation-delay: .13s; }
+.liste > li:nth-child(3) { animation-delay: .18s; }
+.liste > li:nth-child(4) { animation-delay: .23s; }
+.liste > li:nth-child(5) { animation-delay: .28s; }
+.liste > li:nth-child(n+6) { animation-delay: .32s; }
+
+/* ===== Toppen ===== */
+.topp {
+  padding: 36px 20px 20px;
+  padding-top: calc(36px + env(safe-area-inset-top));
+}
+
+/* Liten etikett over overskrifter: store bokstaver, luftig, i farge */
+.etikett {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--aksent);
+}
+.topp > .etikett { margin-bottom: 8px; }
+
+h1 {
+  font-size: 40px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.undertekst {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--tekst-svak);
+}
+
+/* Fremdriftsstripe */
+.stripe {
+  height: 4px;
+  margin-top: 16px;
+  border-radius: 4px;
+  background: var(--linje);
+  overflow: hidden;
+}
+.stripe i {
+  display: block;
+  height: 100%;
+  width: var(--p, 0%);
+  border-radius: inherit;
+  background: var(--lys, var(--aksent));
+  animation: fyll .9s cubic-bezier(.2, .7, .2, 1) .2s both;
+}
+
+/* ===== Lister: rader rett på bakgrunnen ===== */
+.liste { margin: 8px 20px 0; }
+.liste > li + li { border-top: 1px solid var(--linje); }
+
+.rad-tekst {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.tittel {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.detalj {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--tekst-svak);
+}
+
+/* ===== Jobbrad ===== */
+.jobbrad {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: var(--trykk);
+  padding: 16px 0;
+  transition: transform .15s ease, opacity .15s;
+}
+.jobbrad:active { transform: scale(.98); opacity: .75; }
+
+.jobbikon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--mork);
+  color: var(--lys);
+}
+.jobbikon.stor { width: 56px; height: 56px; border-radius: 16px; }
+.jobbikon.stor .ikon { width: 26px; height: 26px; }
+
+/* Fremdrift som pille: "1/3" */
+.pille {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--mork);
+  color: var(--lys);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pille.ferdig {
+  background: var(--lys);
+  color: var(--bakgrunn);
+  animation: pop .4s ease .5s both;
+}
+.pille .ikon { width: 16px; height: 16px; stroke-width: 3; }
+
+/* ===== Tom skjerm ===== */
+.tomt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 50vh;
+  padding: 0 40px;
+  text-align: center;
+}
+.tomt .ikon { width: 40px; height: 40px; margin-bottom: 18px; color: var(--tekst-svakest); stroke-width: 1.75; }
+.tomt-tittel { font-size: 20px; font-weight: 650; }
+.tomt-tekst { margin-top: 6px; font-size: 15px; color: var(--tekst-svak); }
+
+/* ===== Inne i en jobb ===== */
+.tilbake {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  min-height: var(--trykk);
+  margin: -20px 0 16px -6px;
+  padding-right: 16px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--tekst-svak);
+  transition: color .15s;
+}
+.tilbake:active { color: var(--tekst); }
+.tilbake .ikon { width: 22px; height: 22px; }
+
+.jobbtopp {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.jobbtopp .etikett { color: var(--lys); margin-bottom: 4px; }
+.jobbnavn {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.framdrift { margin-top: 24px; }
+.framdrift .tekstlinje {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--tekst-svak);
+}
+.framdrift .stripe { height: 6px; margin-top: 10px; }
+
+/* Faner (Oppgaver / Materiell) */
+.faner {
+  display: flex;
+  gap: 4px;
+  margin: 4px 20px 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--flate);
+}
+.faner label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tekst-svak);
+  cursor: pointer;
+  transition: color .2s, background-color .2s;
+}
+.antall-liten {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tekst-svakest);
+  font-variant-numeric: tabular-nums;
+  transition: color .2s;
+}
+#fane-oppgaver:checked ~ .faner label[for="fane-oppgaver"],
+#fane-materiell:checked ~ .faner label[for="fane-materiell"] {
+  background: var(--aksent-dis);
+  color: var(--aksent);
+}
+#fane-oppgaver:checked ~ .faner label[for="fane-oppgaver"] .antall-liten,
+#fane-materiell:checked ~ .faner label[for="fane-materiell"] .antall-liten { color: var(--aksent); }
+
+.panel { display: none; }
+#fane-oppgaver:checked ~ .panel-oppgaver,
+#fane-materiell:checked ~ .panel-materiell { display: block; }
+.panel-materiell { padding-top: 12px; }
+
+/* Områdeoverskrift (SLUSA osv.) */
+.omrade {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 36px 20px 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--lys);
+}
+.omrade .tall { color: var(--tekst-svakest); letter-spacing: 0; }
+.omrade + .liste { margin-top: 4px; }
+
+/* Oppgave med avkrysning */
+.oppgave {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: var(--trykk);
+  padding: 16px 0;
+  cursor: pointer;
+}
+
+.sjekk {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--tekst-svakest);
+  border-radius: 50%;
+  color: var(--bakgrunn);
+  transition: background-color .2s, border-color .2s, transform .15s;
+}
+.oppgave:active .sjekk { transform: scale(.88); border-color: var(--lys); }
+.sjekk .ikon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+  transform: scale(0);
+  transition: transform .25s cubic-bezier(.3, 1.6, .5, 1);
+}
+
+.avkrysning:checked + .sjekk {
+  background: var(--lys);
+  border-color: var(--lys);
+  animation: pop .3s ease;
+}
+.avkrysning:checked + .sjekk .ikon { transform: scale(1); }
+
+.oppgave .tittel { font-weight: 500; transition: color .25s; }
+.oppgave:has(.avkrysning:checked) .tittel {
+  color: var(--tekst-svak);
+  text-decoration: line-through;
+  text-decoration-color: var(--tekst-svakest);
+}
+.oppgave:has(.avkrysning:checked) .detalj { color: var(--tekst-svakest); }
+
+/* Materiell */
+.materialrad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--trykk);
+  padding: 16px 0;
+}
+.materialrad .tittel { font-weight: 500; }
+.antall {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lys);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Marker jobb ferdig: rolig pilleknapp med tynn kant */
+.knapp-ferdig {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: calc(100% - 40px);
+  min-height: 52px;
+  margin: 40px 20px 0;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--linje);   /* kantlinje, ikke skygge */
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tekst);
+  transition: background-color .15s, transform .15s;
+}
+.knapp-ferdig .ikon { width: 18px; height: 18px; color: var(--lys); }
+.knapp-ferdig:active { background: var(--flate); transform: scale(.98); }
+
+/* ===== + knapp ===== */
+.pluss {
+  position: fixed;
+  right: max(20px, calc(50% - 280px));
+  bottom: calc(var(--meny) + 16px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--aksent);
+  color: var(--aksent-tekst);
+  transition: transform .15s;
+}
+.pluss .ikon { width: 24px; height: 24px; stroke-width: 2.5; transition: transform .25s ease; }
+.pluss:active { transform: scale(.9); }
+.pluss:active .ikon { transform: rotate(90deg); }
+
+/* ===== Bunnmeny ===== */
+.bunnmeny {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  max-width: 600px;
+  margin: 0 auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--flate);
+  border-top: 1px solid var(--linje);
+}
+.bunnmeny a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--meny);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tekst-svak);
+  transition: color .2s;
+}
+.bunnmeny .ikon { width: 22px; height: 22px; transition: transform .2s; }
+.bunnmeny a:active .ikon { transform: scale(.88); }
+.bunnmeny a.aktiv { color: var(--aksent); }
+.bunnmeny sup {
+  margin-left: 3px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* Respekter "reduser bevegelse" på telefonen */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

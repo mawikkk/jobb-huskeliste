@@ -401,6 +401,52 @@ h1 {
 }
 .oppgave-tekst:active { opacity: .6; }
 
+/* ===== Sveip for å fullføre ===== */
+/* Raden ligger oppå en farget flate. Når du drar raden til høyre, kommer flaten fram. */
+#oppgaver .liste { margin: 0; }
+#oppgaver .liste > li {
+  position: relative;
+  overflow: hidden;
+}
+#oppgaver .liste > li + li { border-top: 0; }
+#oppgaver .liste > li + li::before {      /* skillelinjen, med luft på sidene */
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  z-index: 2;
+  border-top: 1px solid var(--linje);
+}
+#oppgaver .oppgave {
+  position: relative;
+  z-index: 1;
+  padding: 0 20px;
+  background: var(--bakgrunn);
+  touch-action: pan-y;         /* loddrett = scroll, vannrett = sveip */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sveip-bak {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 26px;
+  background: var(--mork);
+  color: var(--lys);
+  transition: background-color .15s, color .15s;
+}
+.sveip-bak .ikon {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.5;
+  transition: transform .2s cubic-bezier(.3, 1.6, .5, 1);
+}
+.sveip-bak.klar { background: var(--lys); color: var(--bakgrunn); }
+.sveip-bak.klar .ikon { transform: scale(1.2); }
+
 .sjekk {
   flex: none;
   display: grid;

@@ -209,7 +209,9 @@ function tegnOppgaver(jobb, animerAlle) {
 
   function rad(oppgave) {
     const ny = gamleIder.indexOf(oppgave.id) === -1 ? "ny" : "";
-    return '<li class="' + ny + '" data-id="' + oppgave.id + '"><div class="oppgave">' +
+    return '<li class="' + ny + '" data-id="' + oppgave.id + '">' +
+      '<span class="sveip-bak" aria-hidden="true">' + ikon(oppgave.gjort ? "angre" : "hake") + "</span>" +
+      '<div class="oppgave">' +
         '<label class="sjekk-flate" aria-label="Huk av">' +
           '<input type="checkbox" class="skjult avkrysning" data-id="' + oppgave.id + '"' + (oppgave.gjort ? " checked" : "") + ">" +
           '<span class="sjekk">' + ikon("hake") + "</span>" +
@@ -265,6 +267,8 @@ oppgaveBoks.addEventListener("change", function (hendelse) {
   if (!boks.classList.contains("avkrysning")) return;
   settOppgaveGjort(aktivJobbId, boks.dataset.id, boks.checked);
   oppdaterJobbFremdrift(finnJobb(aktivJobbId));
+  // Ikonet bak raden: hake hvis ikke gjort, angre-pil hvis gjort
+  boks.closest("li").querySelector(".sveip-bak").innerHTML = ikon(boks.checked ? "angre" : "hake");
 });
 
 // Trykk på teksten: åpne oppgaven for å skrive notat / velge område
@@ -272,6 +276,86 @@ oppgaveBoks.addEventListener("click", function (hendelse) {
   const knapp = hendelse.target.closest(".oppgave-tekst");
   if (knapp) apneRediger(knapp.dataset.id);
 });
+
+
+// ===== Sveip til høyre for å huke av (eller angre) =====
+
+const SVEIP_TERSKEL = 80;   // så mange piksler må du dra før det teller
+let sveip = null;           // sveipet som pågår akkurat nå
+let nettoppSveipet = false; // så et sveip ikke også blir et trykk
+
+oppgaveBoks.addEventListener("pointerdown", function (hendelse) {
+  const rad = hendelse.target.closest(".oppgave");
+  if (!rad || hendelse.button > 0) return;
+  sveip = { rad: rad, id: hendelse.pointerId, startX: hendelse.clientX, startY: hendelse.clientY, dx: 0, vannrett: false };
+});
+
+oppgaveBoks.addEventListener("pointermove", function (hendelse) {
+  if (!sveip || hendelse.pointerId !== sveip.id) return;
+  const dx = hendelse.clientX - sveip.startX;
+  const dy = hendelse.clientY - sveip.startY;
+
+  // Bestem retning først: vannrett = sveip, loddrett = vanlig scrolling
+  if (!sveip.vannrett) {
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+      sveip.vannrett = true;
+      sveip.rad.setPointerCapture(hendelse.pointerId);
+      sveip.rad.style.transition = "none";
+    } else {
+      if (Math.abs(dy) > 10) sveip = null;
+      return;
+    }
+  }
+
+  // Bare mot høyre, og tyngre å dra forbi terskelen
+  let x = Math.max(0, dx);
+  if (x > SVEIP_TERSKEL) x = SVEIP_TERSKEL + (x - SVEIP_TERSKEL) * 0.35;
+  sveip.dx = dx;
+  sveip.rad.style.transform = "translateX(" + x + "px)";
+
+  // Flaten bak lyser opp når sveipet vil telle (og telefonen vibrerer litt)
+  const bak = sveip.rad.previousElementSibling;
+  const klar = dx > SVEIP_TERSKEL;
+  if (klar !== bak.classList.contains("klar")) {
+    bak.classList.toggle("klar", klar);
+    if (klar && navigator.vibrate) navigator.vibrate(8);
+  }
+});
+
+function avsluttSveip(hendelse) {
+  if (!sveip || hendelse.pointerId !== sveip.id) return;
+  const s = sveip;
+  sveip = null;
+  if (!s.vannrett) return;
+
+  nettoppSveipet = true;
+  setTimeout(function () { nettoppSveipet = false; }, 300);
+
+  // Raden glir tilbake på plass
+  s.rad.style.transition = "transform .3s cubic-bezier(.2, .8, .2, 1)";
+  s.rad.style.transform = "";
+
+  if (hendelse.type === "pointerup" && s.dx > SVEIP_TERSKEL) {
+    const boks = s.rad.querySelector(".avkrysning");
+    boks.checked = !boks.checked;
+    boks.dispatchEvent(new Event("change", { bubbles: true }));  // lagres som et vanlig trykk
+  }
+
+  const bak = s.rad.previousElementSibling;
+  setTimeout(function () { bak.classList.remove("klar"); }, 300);
+}
+
+oppgaveBoks.addEventListener("pointerup", avsluttSveip);
+oppgaveBoks.addEventListener("pointercancel", avsluttSveip);
+
+// Stopp trykket som kommer rett etter et sveip
+oppgaveBoks.addEventListener("click", function (hendelse) {
+  if (nettoppSveipet) {
+    hendelse.stopPropagation();
+    hendelse.preventDefault();
+    nettoppSveipet = false;
+  }
+}, true);
 
 
 // ===== Ark (ny jobb, ny oppgave) =====

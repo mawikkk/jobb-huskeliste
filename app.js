@@ -743,3 +743,11 @@ document.querySelector(".pluss").addEventListener("click", function () {
 
 // ===== Start =====
 visSkjerm();
+
+// Service worker (sw.js) gjør at appen virker uten nett.
+// Virker bare når appen kjøres fra en server (http/https), ikke ved dobbeltklikk på filen.
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch(function (feil) {
+    console.error("Service worker feilet:", feil);
+  });
+}

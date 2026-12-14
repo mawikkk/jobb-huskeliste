@@ -6,6 +6,10 @@
   <meta name="theme-color" content="#0D1320">
   <title>Jobber</title>
   <link rel="stylesheet" href="style.css">
+  <!-- Setter lagret tema FØR siden tegnes, så den ikke blinker mørk først -->
+  <script>
+    if (localStorage.getItem("tema") === "lys") document.documentElement.dataset.tema = "lys";
+  </script>
 </head>
 <body>
 
@@ -42,11 +46,23 @@
     <symbol id="i-pluss" viewBox="0 0 24 24">
       <path d="M5 12h14"/><path d="M12 5v14"/>
     </symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+      <path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+    </symbol>
+    <symbol id="i-mane" viewBox="0 0 24 24">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+    </symbol>
   </svg>
 
   <!-- ============ SKJERM: JOBBER (startskjerm) ============ -->
   <main class="skjerm" id="jobber">
     <header class="topp">
+      <button class="temaknapp" type="button" aria-label="Bytt mellom lyst og mørkt tema">
+        <svg class="ikon vis-i-mork"><use href="#i-sol"/></svg>
+        <svg class="ikon vis-i-lys"><use href="#i-mane"/></svg>
+      </button>
       <p class="etikett">Mandag 14. desember</p>
       <h1>Jobber</h1>
       <p class="undertekst">4 aktive · <b class="tall">4 av 14</b> gjort</p>
@@ -101,6 +117,10 @@
   <!-- ============ SKJERM: TOM (ingen jobber). Se den med index.html#tom ============ -->
   <main class="skjerm" id="tom">
     <header class="topp">
+      <button class="temaknapp" type="button" aria-label="Bytt mellom lyst og mørkt tema">
+        <svg class="ikon vis-i-mork"><use href="#i-sol"/></svg>
+        <svg class="ikon vis-i-lys"><use href="#i-mane"/></svg>
+      </button>
       <p class="etikett">Mandag 14. desember</p>
       <h1>Jobber</h1>
       <p class="undertekst">0 aktive</p>
@@ -225,5 +245,6 @@
     <a href="#"><svg class="ikon"><use href="#i-hake"/></svg><span>Fullført</span></a>
   </nav>
 
+  <script src="app.js"></script>
 </body>
 </html>

@@ -87,7 +87,7 @@ Hvert steg: bygg → test i nettleser → git-commit.
 |---|---|---|
 | 0 | `git init`, lag tomme filer | Mappen er et git-repo |
 | 1 | **Design med fake data**: Jobber-skjermen og Jobb-skjermen i HTML/CSS, ingen logikk. Lyst tema, oransje aksent, 48 px rader | Ser riktig ut på PC og i mobilvisning (F12 → mobilikon) |
-| 2 | Mørkt tema (følger telefonens innstilling + bryter) | Bytt tema, alt lesbart |
+| 2 | Lyst tema som valg (mørkt er standard) + temaknapp som huskes | Bytt tema, alt lesbart |
 | 3 | `data.js`: lagre/lese jobber i localStorage | Lag jobb, last siden på nytt, jobben er der |
 | 4 | Ny jobb + jobbliste med ekte data | Lag 3 jobber raskt |
 | 5 | Oppgaver: legg til raskt, huk av med trykk | Ta tiden: under 5 sek per oppgave |

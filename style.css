@@ -22,6 +22,25 @@
 .jf-4 { --lys: #8FD4B0; --mork: #17302A; }  /* grønn */
 .jf-5 { --lys: #F29CA8; --mork: #3A1E26; }  /* rosa */
 
+/* ===== Lyst tema (valg, for sterkt sollys) ===== */
+/* Samme fargefamilier, men mørkere farger på lys bunn så det er lett å lese. */
+html[data-tema="lys"] {
+  color-scheme: light;
+  --bakgrunn: #FFFFFF;
+  --flate: #F1F4F9;
+  --linje: #E3E8F0;
+  --tekst: #0D1320;
+  --tekst-svak: #5B6680;
+  --tekst-svakest: #A3ACBE;
+  --aksent: #2F6FDB;
+  --aksent-tekst: #FFFFFF;
+}
+html[data-tema="lys"] .jf-1 { --lys: #2F6FDB; --mork: #E6EFFD; }
+html[data-tema="lys"] .jf-2 { --lys: #7B55C7; --mork: #EFE8FA; }
+html[data-tema="lys"] .jf-3 { --lys: #B4661A; --mork: #FBEEDD; }
+html[data-tema="lys"] .jf-4 { --lys: #2E8A5E; --mork: #E1F3EA; }
+html[data-tema="lys"] .jf-5 { --lys: #C4495C; --mork: #FBE5E8; }
+
 /* ===== Grunnoppsett ===== */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -101,6 +120,29 @@ body:not(:has(.skjerm:target)) #jobber { display: block; }
   padding: 36px 20px 20px;
   padding-top: calc(36px + env(safe-area-inset-top));
 }
+
+/* Temaknapp øverst til høyre */
+.topp { position: relative; }
+.temaknapp {
+  position: absolute;
+  top: calc(20px + env(safe-area-inset-top));
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: var(--trykk);
+  height: var(--trykk);
+  border-radius: 999px;
+  color: var(--tekst-svak);
+  transition: color .2s, transform .3s ease;
+}
+.temaknapp:active { transform: rotate(30deg) scale(.9); color: var(--tekst); }
+.temaknapp .ikon { width: 22px; height: 22px; }
+.vis-i-lys { display: none; }
+html[data-tema="lys"] .vis-i-lys { display: block; }
+html[data-tema="lys"] .vis-i-mork { display: none; }
+
+/* Myk overgang når temaet byttes */
+body, .bunnmeny, .faner, .jobbikon, .pille { transition: background-color .3s, color .3s; }
 
 /* Liten etikett over overskrifter: store bokstaver, luftig, i farge */
 .etikett {

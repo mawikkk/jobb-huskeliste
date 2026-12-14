@@ -85,6 +85,29 @@ function slettJobb(id) {
   lagreData(data);
 }
 
+// ----- Oppgaver -----
+
+// Legg til en oppgave nederst i jobben. Returnerer oppgaven.
+function lagOppgave(jobbId, tekst) {
+  const oppgave = {
+    id: lagId(),
+    tekst: tekst.trim(),
+    notat: "",     // valgfritt, steg 6
+    omrade: "",    // valgfritt, steg 6
+    gjort: false
+  };
+  endreJobb(jobbId, function (jobb) { jobb.oppgaver.push(oppgave); });
+  return oppgave;
+}
+
+// Huk av eller fjern haken.
+function settOppgaveGjort(jobbId, oppgaveId, gjort) {
+  endreJobb(jobbId, function (jobb) {
+    const oppgave = jobb.oppgaver.find(function (o) { return o.id === oppgaveId; });
+    if (oppgave) oppgave.gjort = gjort;
+  });
+}
+
 // En jobb er et prosjekt hvis minst én oppgave har et område.
 function erProsjekt(jobb) {
   return jobb.oppgaver.some(function (oppgave) { return oppgave.omrade; });

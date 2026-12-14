@@ -80,23 +80,23 @@
     </div>
   </main>
 
-  <!-- ============ SKJERM: EN JOBB ============ -->
-  <main class="skjerm jf-2" id="jobb">
+  <!-- ============ SKJERM: EN JOBB (fylles av app.js) ============ -->
+  <main class="skjerm" id="jobb">
     <header class="topp">
       <a class="tilbake" href="#jobber"><svg class="ikon"><use href="#i-tilbake"/></svg>Jobber</a>
 
       <div class="jobbtopp">
-        <span class="jobbikon stor"><svg class="ikon"><use href="#i-bygg"/></svg></span>
+        <span class="jobbikon stor" id="jobb-ikon"></span>
         <div class="rad-tekst">
-          <p class="etikett">Prosjekt · 3 områder</p>
-          <h2 class="jobbnavn">Nybygg Fjellveien 12</h2>
-          <span class="detalj">Fjellveien 12, Trondheim</span>
+          <p class="etikett" id="jobb-etikett"></p>
+          <h2 class="jobbnavn" id="jobb-navn"></h2>
+          <span class="detalj" id="jobb-adresse"></span>
         </div>
       </div>
 
       <div class="framdrift">
-        <div class="tekstlinje"><span><b class="tall">1 av 6</b> gjort</span><span class="tall">17 %</span></div>
-        <div class="stripe"><i style="--p: 17%"></i></div>
+        <div class="tekstlinje"><span id="jobb-fremdrift"></span><span class="tall" id="jobb-prosent"></span></div>
+        <div class="stripe" id="jobb-stripe"><i></i></div>
       </div>
     </header>
 
@@ -104,93 +104,48 @@
     <input type="radio" name="fane" id="fane-oppgaver" class="skjult" checked>
     <input type="radio" name="fane" id="fane-materiell" class="skjult">
     <nav class="faner">
-      <label for="fane-oppgaver">Oppgaver <span class="antall-liten">6</span></label>
-      <label for="fane-materiell">Materiell <span class="antall-liten">5</span></label>
+      <label for="fane-oppgaver">Oppgaver <span class="antall-liten" id="antall-oppgaver"></span></label>
+      <label for="fane-materiell">Materiell <span class="antall-liten" id="antall-materiell"></span></label>
     </nav>
 
-    <!-- Fane: Oppgaver. Trykk for å huke av (lagres ikke ennå). -->
+    <!-- Fane: Oppgaver -->
     <div class="panel panel-oppgaver">
-
-      <h3 class="omrade"><span>Slusa</span><span class="tall">0/2</span></h3>
-      <ul class="liste">
-        <li><label class="oppgave">
-          <input type="checkbox" class="skjult avkrysning">
-          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Bor ut kabler</span>
-            <span class="detalj">4 stk, 16 mm hull</span>
-          </span>
-        </label></li>
-        <li><label class="oppgave">
-          <input type="checkbox" class="skjult avkrysning">
-          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Monter kortleser ved dør</span>
-          </span>
-        </label></li>
-      </ul>
-
-      <h3 class="omrade"><span>Kontor 104</span><span class="tall">1/2</span></h3>
-      <ul class="liste">
-        <li><label class="oppgave">
-          <input type="checkbox" class="skjult avkrysning">
-          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Flytt detektor</span>
-            <span class="detalj">Ca. 1 m mot vinduet</span>
-          </span>
-        </label></li>
-        <li><label class="oppgave">
-          <input type="checkbox" class="skjult avkrysning" checked>
-          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Mål opp kabellengde til stikk</span>
-            <span class="detalj">Kabellengde 18 m</span>
-          </span>
-        </label></li>
-      </ul>
-
-      <h3 class="omrade"><span>Gang 1. etasje</span><span class="tall">0/2</span></h3>
-      <ul class="liste">
-        <li><label class="oppgave">
-          <input type="checkbox" class="skjult avkrysning">
-          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Monter kabelkanal langs veggen</span>
-          </span>
-        </label></li>
-        <li><label class="oppgave">
-          <input type="checkbox" class="skjult avkrysning">
-          <span class="sjekk"><svg class="ikon"><use href="#i-hake"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Sjekk om det er overspenningsvern i fordelingen</span>
-          </span>
-        </label></li>
-      </ul>
-
-      <button class="knapp-ferdig" type="button"><svg class="ikon"><use href="#i-hake"/></svg>Marker jobben som ferdig</button>
+      <ul class="liste" id="oppgaveliste"></ul>
+      <div class="tomt liten" id="tom-oppgaver" hidden>
+        <p class="tomt-tittel">Ingen oppgaver ennå</p>
+        <p class="tomt-tekst">Trykk + for å legge til</p>
+      </div>
     </div>
 
-    <!-- Fane: Materiell -->
+    <!-- Fane: Materiell (legges inn i steg 8) -->
     <div class="panel panel-materiell">
-      <ul class="liste">
-        <li class="materialrad"><span class="tittel">PFSP 3G1,5</span><span class="antall">25 m</span></li>
-        <li class="materialrad"><span class="tittel">Kabelkanal 60x60</span><span class="antall">6 m</span></li>
-        <li class="materialrad"><span class="tittel">Røykdetektor</span><span class="antall">1 stk</span></li>
-        <li class="materialrad"><span class="tittel">Overspenningsvern</span><span class="antall">1 stk</span></li>
-        <li class="materialrad"><span class="tittel">Strips</span><span class="antall">1 pk</span></li>
-      </ul>
+      <ul class="liste" id="materialliste"></ul>
+      <div class="tomt liten" id="tom-materiell" hidden>
+        <p class="tomt-tittel">Ingen materiell ennå</p>
+      </div>
     </div>
   </main>
 
-  <!-- Ark for ny jobb (glir opp nederfra) -->
+  <!-- Bakgrunn bak arkene -->
   <div class="ark-bakgrunn" id="ark-bakgrunn" hidden></div>
+
+  <!-- Ark for ny jobb (glir opp nederfra) -->
   <form class="ark" id="ny-jobb" hidden autocomplete="off">
     <p class="etikett">Ny jobb</p>
     <input class="felt stort" id="ny-jobb-navn" placeholder="Navn, f.eks. Fru Hansen" enterkeyhint="done">
     <input class="felt" id="ny-jobb-adresse" placeholder="Adresse (valgfritt)" enterkeyhint="done">
     <div class="ark-knapper">
-      <button class="knapp rolig" type="button" id="ny-jobb-lukk">Ferdig</button>
+      <button class="knapp rolig lukk-ark" type="button">Ferdig</button>
+      <button class="knapp" type="submit">Legg til</button>
+    </div>
+  </form>
+
+  <!-- Ark for ny oppgave: skriv, Enter, neste -->
+  <form class="ark" id="ny-oppgave" hidden autocomplete="off">
+    <p class="etikett">Ny oppgave</p>
+    <input class="felt stort" id="ny-oppgave-tekst" placeholder="F.eks. Flytt detektor" enterkeyhint="done">
+    <div class="ark-knapper">
+      <button class="knapp rolig lukk-ark" type="button">Ferdig</button>
       <button class="knapp" type="submit">Legg til</button>
     </div>
   </form>

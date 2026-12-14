@@ -52,14 +52,61 @@ function antallOmrader(jobb) {
   return new Set(omrader).size;
 }
 
+function typeTekst(jobb) {
+  return erProsjekt(jobb) ? "Prosjekt · " + antallOmrader(jobb) + " områder" : "Service";
+}
+
+// Tegn en liste. Første gang en skjerm åpnes glir alle radene inn.
+// Ellers (f.eks. etter ny oppgave) glir bare de nye radene inn.
+function tegnListe(ul, elementer, lagRad, animerAlle) {
+  const gamleIder = Array.from(ul.children).map(function (li) { return li.dataset.id; });
+  ul.classList.toggle("rolig", !animerAlle);
+  ul.innerHTML = elementer.map(function (element) {
+    const ny = gamleIder.indexOf(element.id) === -1 ? "ny" : "";
+    return '<li class="' + ny + '" data-id="' + element.id + '">' + lagRad(element) + "</li>";
+  }).join("");
+}
+
+
+// ===== Skjermbytte =====
+// Adressen bestemmer skjermen: "#jobber" = lista, "#jobb=<id>" = én jobb.
+
+let aktivJobbId = null;
+
+function visSkjerm() {
+  let skjerm = "jobber";
+  const hash = location.hash;
+
+  if (hash.indexOf("#jobb=") === 0) {
+    const id = hash.slice(6);
+    if (finnJobb(id)) {
+      aktivJobbId = id;
+      skjerm = "jobb";
+    }
+  }
+
+  document.querySelectorAll(".skjerm").forEach(function (s) {
+    s.classList.toggle("vis", s.id === skjerm);
+  });
+  lukkArk();
+  window.scrollTo(0, 0);
+
+  if (skjerm === "jobb") {
+    document.getElementById("fane-oppgaver").checked = true;
+    visJobb(true);
+  } else {
+    aktivJobbId = null;
+    visJobber(true);
+  }
+}
+
+window.addEventListener("hashchange", visSkjerm);
+
 
 // ===== Jobbliste =====
 
-let forsteTegning = true;
-
-function visJobber() {
+function visJobber(animerAlle) {
   const jobber = aktiveJobber();
-  const liste = document.getElementById("jobbliste");
 
   // Dato øverst, f.eks. "mandag 14. desember"
   document.getElementById("dato").textContent = new Date().toLocaleDateString("nb-NO", {
@@ -84,21 +131,12 @@ function visJobber() {
   document.getElementById("antall-aktive").textContent = jobber.length || "";
   document.getElementById("tom-jobber").hidden = jobber.length > 0;
 
-  // Ingen glid-inn-animasjon på alle radene når lista tegnes på nytt
-  const gamleIder = Array.from(liste.children).map(function (li) { return li.dataset.id; });
-  liste.classList.toggle("rolig", !forsteTegning);
-  forsteTegning = false;
-
-  liste.innerHTML = jobber.map(function (jobb) {
+  tegnListe(document.getElementById("jobbliste"), jobber, function (jobb) {
     const f = fremdrift(jobb);
     const prosjekt = erProsjekt(jobb);
 
-    let detalj;
-    if (prosjekt) {
-      detalj = "Prosjekt · " + antallOmrader(jobb) + " områder";
-    } else {
-      detalj = "Service" + (jobb.adresse ? " · " + trygg(jobb.adresse) : "");
-    }
+    let detalj = typeTekst(jobb);
+    if (!prosjekt && jobb.adresse) detalj += " · " + trygg(jobb.adresse);
 
     let pille = "";
     if (f.total > 0 && f.gjort === f.total) {
@@ -107,68 +145,148 @@ function visJobber() {
       pille = '<span class="pille">' + f.gjort + "/" + f.total + "</span>";
     }
 
-    const ny = gamleIder.indexOf(jobb.id) === -1 ? " ny" : "";
-
-    // Jobbsiden er fortsatt fake data til steg 5
-    return '<li class="' + ny + '" data-id="' + jobb.id + '">' +
-      '<a class="jobbrad jf-' + jobb.farge + '" href="#jobb">' +
+    return '<a class="jobbrad jf-' + jobb.farge + '" href="#jobb=' + jobb.id + '">' +
         '<span class="jobbikon">' + ikon(prosjekt ? "bygg" : "hus") + "</span>" +
         '<span class="rad-tekst">' +
           '<span class="tittel">' + trygg(jobb.navn) + "</span>" +
           '<span class="detalj">' + detalj + "</span>" +
         "</span>" +
         pille +
-      "</a></li>";
-  }).join("");
+      "</a>";
+  }, animerAlle);
 }
 
 
-// ===== Ny jobb (arket som glir opp) =====
+// ===== Én jobb =====
+
+function visJobb(animerAlle) {
+  const jobb = finnJobb(aktivJobbId);
+  if (!jobb) return;
+
+  // Jobbens farge brukes på alt inne i skjermen
+  document.getElementById("jobb").className = "skjerm vis jf-" + jobb.farge;
+
+  document.getElementById("jobb-ikon").innerHTML = ikon(erProsjekt(jobb) ? "bygg" : "hus");
+  document.getElementById("jobb-etikett").textContent = typeTekst(jobb);
+  document.getElementById("jobb-navn").textContent = jobb.navn;
+  const adresse = document.getElementById("jobb-adresse");
+  adresse.textContent = jobb.adresse;
+  adresse.hidden = !jobb.adresse;
+
+  oppdaterJobbFremdrift(jobb);
+
+  // Oppgaver
+  tegnListe(document.getElementById("oppgaveliste"), jobb.oppgaver, function (oppgave) {
+    return '<label class="oppgave">' +
+        '<input type="checkbox" class="skjult avkrysning" data-id="' + oppgave.id + '"' + (oppgave.gjort ? " checked" : "") + ">" +
+        '<span class="sjekk">' + ikon("hake") + "</span>" +
+        '<span class="rad-tekst">' +
+          '<span class="tittel">' + trygg(oppgave.tekst) + "</span>" +
+          (oppgave.notat ? '<span class="detalj">' + trygg(oppgave.notat) + "</span>" : "") +
+        "</span>" +
+      "</label>";
+  }, animerAlle);
+  document.getElementById("tom-oppgaver").hidden = jobb.oppgaver.length > 0;
+
+  // Materiell (legges inn i steg 8)
+  tegnListe(document.getElementById("materialliste"), jobb.materiell, function (m) {
+    return '<div class="materialrad"><span class="tittel">' + trygg(m.navn) + "</span>" +
+      '<span class="antall">' + m.antall + " " + trygg(m.enhet || "") + "</span></div>";
+  }, animerAlle);
+  document.getElementById("tom-materiell").hidden = jobb.materiell.length > 0;
+  document.getElementById("antall-materiell").textContent = jobb.materiell.length || "";
+}
+
+// Bare tall og stripe (brukes når en oppgave hukes av, så lista ikke tegnes på nytt)
+function oppdaterJobbFremdrift(jobb) {
+  const f = fremdrift(jobb);
+  const prosent = f.total ? Math.round(f.gjort / f.total * 100) : 0;
+
+  document.getElementById("jobb-fremdrift").innerHTML = f.total
+    ? '<b class="tall">' + f.gjort + " av " + f.total + "</b> gjort"
+    : "Ingen oppgaver";
+  document.getElementById("jobb-prosent").textContent = f.total ? prosent + " %" : "";
+
+  const stripe = document.getElementById("jobb-stripe");
+  stripe.hidden = f.total === 0;
+  stripe.firstElementChild.style.setProperty("--p", prosent + "%");
+
+  document.getElementById("antall-oppgaver").textContent = f.total || "";
+}
+
+// Huk av / fjern hake: lagre med en gang
+document.getElementById("oppgaveliste").addEventListener("change", function (hendelse) {
+  const boks = hendelse.target;
+  if (!boks.classList.contains("avkrysning")) return;
+  settOppgaveGjort(aktivJobbId, boks.dataset.id, boks.checked);
+  oppdaterJobbFremdrift(finnJobb(aktivJobbId));
+});
+
+
+// ===== Ark (ny jobb, ny oppgave) =====
 
 const arkBakgrunn = document.getElementById("ark-bakgrunn");
 const nyJobbArk = document.getElementById("ny-jobb");
-const navnFelt = document.getElementById("ny-jobb-navn");
-const adresseFelt = document.getElementById("ny-jobb-adresse");
+const nyOppgaveArk = document.getElementById("ny-oppgave");
 
-function apneNyJobb() {
+function apneArk(ark) {
+  lukkArk();
   arkBakgrunn.hidden = false;
-  nyJobbArk.hidden = false;
-  navnFelt.focus();  // tastaturet kommer opp med en gang
+  ark.hidden = false;
+  ark.querySelector("input").focus();  // tastaturet kommer opp med en gang
 }
 
-function lukkNyJobb() {
+function lukkArk() {
   arkBakgrunn.hidden = true;
-  nyJobbArk.hidden = true;
-  nyJobbArk.reset();
+  document.querySelectorAll(".ark").forEach(function (ark) {
+    ark.hidden = true;
+    ark.reset();
+  });
 }
 
-// Enter eller "Legg til": lagre, tøm feltene, klar for neste jobb
+document.querySelectorAll(".lukk-ark").forEach(function (knapp) {
+  knapp.addEventListener("click", lukkArk);
+});
+arkBakgrunn.addEventListener("click", lukkArk);
+document.addEventListener("keydown", function (hendelse) {
+  if (hendelse.key === "Escape") lukkArk();
+});
+
+// Ny jobb: Enter lagrer, feltene tømmes, klar for neste
 nyJobbArk.addEventListener("submit", function (hendelse) {
   hendelse.preventDefault();  // ikke last siden på nytt
-  const navn = navnFelt.value.trim();
-  if (!navn) {
-    navnFelt.focus();
-    return;
-  }
-  lagJobb(navn, adresseFelt.value);
+  const navn = document.getElementById("ny-jobb-navn");
+  const adresse = document.getElementById("ny-jobb-adresse");
+  if (!navn.value.trim()) return navn.focus();
+
+  lagJobb(navn.value, adresse.value);
   nyJobbArk.reset();
-  navnFelt.focus();
-  visJobber();
+  navn.focus();
+  visJobber(false);
 });
 
-document.getElementById("ny-jobb-lukk").addEventListener("click", lukkNyJobb);
-arkBakgrunn.addEventListener("click", lukkNyJobb);
-document.addEventListener("keydown", function (hendelse) {
-  if (hendelse.key === "Escape" && !nyJobbArk.hidden) lukkNyJobb();
+// Ny oppgave: Enter lagrer, feltet tømmes, klar for neste (under 5 sekunder)
+nyOppgaveArk.addEventListener("submit", function (hendelse) {
+  hendelse.preventDefault();
+  const felt = document.getElementById("ny-oppgave-tekst");
+  if (!felt.value.trim()) return felt.focus();
+
+  lagOppgave(aktivJobbId, felt.value);
+  felt.value = "";
+  felt.focus();
+  visJobb(false);
 });
 
-// + knappen: på Jobber-skjermen lager den ny jobb
+// + knappen: ny oppgave inne i en jobb, ellers ny jobb
 document.querySelector(".pluss").addEventListener("click", function () {
-  const paJobbsiden = location.hash === "#jobb";
-  if (!paJobbsiden) apneNyJobb();
-  // (+ inne i en jobb kommer i steg 5)
+  if (aktivJobbId) {
+    document.getElementById("fane-oppgaver").checked = true;
+    apneArk(nyOppgaveArk);
+  } else {
+    apneArk(nyJobbArk);
+  }
 });
 
 
 // ===== Start =====
-visJobber();
+visSkjerm();

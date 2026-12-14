@@ -84,10 +84,9 @@ b { font-weight: 600; color: var(--tekst); }
 }
 
 /* ===== Skjermer ===== */
-/* Én skjerm om gangen. Jobber vises som standard (midlertidig, før JavaScript). */
+/* Én skjerm om gangen. app.js setter klassen "vis" på skjermen som skal vises. */
 .skjerm { display: none; }
-.skjerm:target { display: block; }
-body:not(:has(.skjerm:target)) #jobber { display: block; }
+.skjerm.vis { display: block; }
 
 /* ===== Animasjoner ===== */
 /* Innholdet glir rolig inn når en skjerm vises, rad for rad. */
@@ -270,6 +269,7 @@ h1 {
   text-align: center;
 }
 .tomt .ikon { width: 40px; height: 40px; margin-bottom: 18px; color: var(--tekst-svakest); stroke-width: 1.75; }
+.tomt.liten { min-height: 30vh; }
 .tomt-tittel { font-size: 20px; font-weight: 650; }
 .tomt-tekst { margin-top: 6px; font-size: 15px; color: var(--tekst-svak); }
 

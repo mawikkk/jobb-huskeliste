@@ -63,69 +63,17 @@
         <svg class="ikon vis-i-mork"><use href="#i-sol"/></svg>
         <svg class="ikon vis-i-lys"><use href="#i-mane"/></svg>
       </button>
-      <p class="etikett">Mandag 14. desember</p>
+      <p class="etikett" id="dato"></p>
       <h1>Jobber</h1>
-      <p class="undertekst">4 aktive · <b class="tall">4 av 14</b> gjort</p>
-      <div class="stripe"><i style="--p: 29%"></i></div>
+      <p class="undertekst" id="oppsummering"></p>
+      <div class="stripe" id="total-stripe"><i></i></div>
     </header>
 
-    <ul class="liste">
-      <li>
-        <a class="jobbrad jf-1" href="#jobb">
-          <span class="jobbikon"><svg class="ikon"><use href="#i-hus"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Fru Hansen</span>
-            <span class="detalj">Service · Storgata 5</span>
-          </span>
-          <span class="pille">1/3</span>
-        </a>
-      </li>
-      <li>
-        <a class="jobbrad jf-2" href="#jobb">
-          <span class="jobbikon"><svg class="ikon"><use href="#i-bygg"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Nybygg Fjellveien 12</span>
-            <span class="detalj">Prosjekt · 3 områder</span>
-          </span>
-          <span class="pille">1/6</span>
-        </a>
-      </li>
-      <li>
-        <a class="jobbrad jf-3" href="#jobb">
-          <span class="jobbikon"><svg class="ikon"><use href="#i-hus"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Kiwi Lade</span>
-            <span class="detalj">Service · Haakon VIIs gate 9</span>
-          </span>
-          <!-- 100 % ferdig: fylt pille med hake -->
-          <span class="pille ferdig" aria-label="1/1 ferdig"><svg class="ikon"><use href="#i-hake"/></svg></span>
-        </a>
-      </li>
-      <li>
-        <a class="jobbrad jf-4" href="#jobb">
-          <span class="jobbikon"><svg class="ikon"><use href="#i-hus"/></svg></span>
-          <span class="rad-tekst">
-            <span class="tittel">Bytte sikringsskap, Olsen</span>
-            <span class="detalj">Service</span>
-          </span>
-          <span class="pille">1/4</span>
-        </a>
-      </li>
-    </ul>
-  </main>
+    <!-- Fylles av app.js med jobbene fra lagringen -->
+    <ul class="liste" id="jobbliste"></ul>
 
-  <!-- ============ SKJERM: TOM (ingen jobber). Se den med index.html#tom ============ -->
-  <main class="skjerm" id="tom">
-    <header class="topp">
-      <button class="temaknapp" type="button" aria-label="Bytt mellom lyst og mørkt tema">
-        <svg class="ikon vis-i-mork"><use href="#i-sol"/></svg>
-        <svg class="ikon vis-i-lys"><use href="#i-mane"/></svg>
-      </button>
-      <p class="etikett">Mandag 14. desember</p>
-      <h1>Jobber</h1>
-      <p class="undertekst">0 aktive</p>
-    </header>
-    <div class="tomt">
+    <!-- Vises når det ikke finnes aktive jobber -->
+    <div class="tomt" id="tom-jobber" hidden>
       <svg class="ikon"><use href="#i-liste"/></svg>
       <p class="tomt-tittel">Ingen aktive jobber</p>
       <p class="tomt-tekst">Trykk + for å legge til</p>
@@ -235,12 +183,24 @@
     </div>
   </main>
 
+  <!-- Ark for ny jobb (glir opp nederfra) -->
+  <div class="ark-bakgrunn" id="ark-bakgrunn" hidden></div>
+  <form class="ark" id="ny-jobb" hidden autocomplete="off">
+    <p class="etikett">Ny jobb</p>
+    <input class="felt stort" id="ny-jobb-navn" placeholder="Navn, f.eks. Fru Hansen" enterkeyhint="done">
+    <input class="felt" id="ny-jobb-adresse" placeholder="Adresse (valgfritt)" enterkeyhint="done">
+    <div class="ark-knapper">
+      <button class="knapp rolig" type="button" id="ny-jobb-lukk">Ferdig</button>
+      <button class="knapp" type="submit">Legg til</button>
+    </div>
+  </form>
+
   <!-- + knapp nederst ved tommelen -->
   <button class="pluss" type="button" aria-label="Legg til"><svg class="ikon"><use href="#i-pluss"/></svg></button>
 
   <!-- Bunnmeny -->
   <nav class="bunnmeny">
-    <a href="#jobber" class="aktiv"><svg class="ikon"><use href="#i-liste"/></svg><span>Jobber<sup class="tall">4</sup></span></a>
+    <a href="#jobber" class="aktiv"><svg class="ikon"><use href="#i-liste"/></svg><span>Jobber<sup class="tall" id="antall-aktive"></sup></span></a>
     <a href="#"><svg class="ikon"><use href="#i-boks"/></svg><span>Materiell</span></a>
     <a href="#"><svg class="ikon"><use href="#i-hake"/></svg><span>Fullført</span></a>
   </nav>

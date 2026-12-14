@@ -10,6 +10,7 @@
   --aksent: #7FB2FF;         /* + knapp, aktiv fane */
   --aksent-tekst: #0D1320;
   --aksent-dis: color-mix(in srgb, var(--aksent) 12%, transparent);
+  --fare: #F29CA8;           /* slett */
 
   --trykk: 48px;             /* minste trykkflate (hansker) */
   --meny: 64px;              /* høyde på bunnmenyen */
@@ -34,6 +35,7 @@ html[data-tema="lys"] {
   --tekst-svakest: #A3ACBE;
   --aksent: #2F6FDB;
   --aksent-tekst: #FFFFFF;
+  --fare: #C4495C;
 }
 html[data-tema="lys"] .jf-1 { --lys: #2F6FDB; --mork: #E6EFFD; }
 html[data-tema="lys"] .jf-2 { --lys: #7B55C7; --mork: #EFE8FA; }
@@ -115,8 +117,11 @@ b { font-weight: 600; color: var(--tekst); }
 .liste > li:nth-child(5) { animation-delay: .28s; }
 .liste > li:nth-child(n+6) { animation-delay: .32s; }
 /* Når lista tegnes på nytt (f.eks. etter ny jobb), skal ikke alt gli inn igjen */
-.liste.rolig > li { animation: none; }
-.liste.rolig > li.ny { animation: inn .35s cubic-bezier(.2, .7, .2, 1) both; }
+.liste.rolig > li,
+.rolig > .liste > li,
+.rolig > .omrade { animation: none; }
+.liste.rolig > li.ny,
+.rolig > .liste > li.ny { animation: inn .35s cubic-bezier(.2, .7, .2, 1) both; }
 
 /* ===== Toppen ===== */
 .topp {
@@ -370,15 +375,31 @@ h1 {
 .omrade .tall { color: var(--tekst-svakest); letter-spacing: 0; }
 .omrade + .liste { margin-top: 4px; }
 
-/* Oppgave med avkrysning */
+/* Oppgave: ringen huker av, teksten åpner oppgaven for notat/område */
 .oppgave {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: var(--trykk);
-  padding: 16px 0;
+  align-items: stretch;
+  min-height: 56px;
+}
+.sjekk-flate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  margin-left: -12px;
   cursor: pointer;
 }
+.oppgave-tekst {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 16px 0 16px 4px;
+  text-align: left;
+  transition: opacity .15s;
+}
+.oppgave-tekst:active { opacity: .6; }
 
 .sjekk {
   flex: none;
@@ -391,7 +412,7 @@ h1 {
   color: var(--bakgrunn);
   transition: background-color .2s, border-color .2s, transform .15s;
 }
-.oppgave:active .sjekk { transform: scale(.88); border-color: var(--lys); }
+.sjekk-flate:active .sjekk { transform: scale(.88); border-color: var(--lys); }
 .sjekk .ikon {
   width: 15px;
   height: 15px;
@@ -570,7 +591,33 @@ h1 {
   transition: transform .15s;
 }
 .knapp.rolig { background: transparent; color: var(--tekst); box-shadow: inset 0 0 0 1px var(--linje); }
+.knapp.fare { color: var(--fare); }
 .knapp:active { transform: scale(.96); }
+.ark-knapper .luft { flex: 1; }
+
+/* Områdebrikker: trykk for å velge et område som finnes fra før */
+.brikker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.brikker:empty { display: none; }
+.brikke {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--linje);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tekst-svak);
+  transition: background-color .15s, color .15s, box-shadow .15s;
+}
+.brikke.valgt {
+  background: var(--aksent-dis);
+  box-shadow: inset 0 0 0 1px var(--aksent);
+  color: var(--aksent);
+}
 
 /* Respekter "reduser bevegelse" på telefonen */
 @media (prefers-reduced-motion: reduce) {

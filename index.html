@@ -110,7 +110,7 @@
 
     <!-- Fane: Oppgaver -->
     <div class="panel panel-oppgaver">
-      <ul class="liste" id="oppgaveliste"></ul>
+      <div id="oppgaver"></div>
       <div class="tomt liten" id="tom-oppgaver" hidden>
         <p class="tomt-tittel">Ingen oppgaver ennå</p>
         <p class="tomt-tekst">Trykk + for å legge til</p>
@@ -144,9 +144,26 @@
   <form class="ark" id="ny-oppgave" hidden autocomplete="off">
     <p class="etikett">Ny oppgave</p>
     <input class="felt stort" id="ny-oppgave-tekst" placeholder="F.eks. Flytt detektor" enterkeyhint="done">
+    <input class="felt" id="ny-oppgave-omrade" placeholder="Område (valgfritt), f.eks. Slusa" enterkeyhint="done">
+    <div class="brikker" id="ny-oppgave-brikker"></div>
     <div class="ark-knapper">
       <button class="knapp rolig lukk-ark" type="button">Ferdig</button>
       <button class="knapp" type="submit">Legg til</button>
+    </div>
+  </form>
+
+  <!-- Ark for å endre en oppgave: tekst, notat, område -->
+  <form class="ark" id="rediger-oppgave" hidden autocomplete="off">
+    <p class="etikett">Oppgave</p>
+    <input class="felt stort" id="rediger-tekst" enterkeyhint="done">
+    <input class="felt" id="rediger-notat" placeholder="Notat, f.eks. kabellengde 18 m" enterkeyhint="done">
+    <input class="felt" id="rediger-omrade" placeholder="Område (valgfritt), f.eks. Slusa" enterkeyhint="done">
+    <div class="brikker" id="rediger-brikker"></div>
+    <div class="ark-knapper">
+      <button class="knapp rolig fare" type="button" id="slett-oppgave">Slett</button>
+      <span class="luft"></span>
+      <button class="knapp rolig lukk-ark" type="button">Avbryt</button>
+      <button class="knapp" type="submit">Lagre</button>
     </div>
   </form>
 

@@ -88,16 +88,54 @@ function slettJobb(id) {
 // ----- Oppgaver -----
 
 // Legg til en oppgave nederst i jobben. Returnerer oppgaven.
-function lagOppgave(jobbId, tekst) {
+function lagOppgave(jobbId, tekst, omrade) {
   const oppgave = {
     id: lagId(),
     tekst: tekst.trim(),
-    notat: "",     // valgfritt, steg 6
-    omrade: "",    // valgfritt, steg 6
+    notat: "",                                  // valgfritt
+    omrade: ryddOmrade(finnJobb(jobbId), omrade), // valgfritt, f.eks. "Slusa"
     gjort: false
   };
   endreJobb(jobbId, function (jobb) { jobb.oppgaver.push(oppgave); });
   return oppgave;
+}
+
+// Endre tekst, notat og område på en oppgave.
+function endreOppgave(jobbId, oppgaveId, tekst, notat, omrade) {
+  const ryddet = ryddOmrade(finnJobb(jobbId), omrade);
+  endreJobb(jobbId, function (jobb) {
+    const oppgave = jobb.oppgaver.find(function (o) { return o.id === oppgaveId; });
+    if (!oppgave) return;
+    oppgave.tekst = tekst.trim() || oppgave.tekst;
+    oppgave.notat = notat.trim();
+    oppgave.omrade = ryddet;
+  });
+}
+
+function slettOppgave(jobbId, oppgaveId) {
+  endreJobb(jobbId, function (jobb) {
+    jobb.oppgaver = jobb.oppgaver.filter(function (o) { return o.id !== oppgaveId; });
+  });
+}
+
+// ----- Områder -----
+
+// Alle områder i en jobb, i den rekkefølgen de først ble brukt.
+function omraderIJobb(jobb) {
+  const omrader = [];
+  jobb.oppgaver.forEach(function (o) {
+    if (o.omrade && omrader.indexOf(o.omrade) === -1) omrader.push(o.omrade);
+  });
+  return omrader;
+}
+
+// "slusa" blir "Slusa" hvis Slusa finnes fra før, ellers stor forbokstav.
+// Da blir det ikke to grupper fordi man skrev litt forskjellig.
+function ryddOmrade(jobb, omrade) {
+  const tekst = (omrade || "").trim();
+  if (!tekst) return "";
+  const finnes = omraderIJobb(jobb).find(function (o) { return o.toLowerCase() === tekst.toLowerCase(); });
+  return finnes || tekst.charAt(0).toUpperCase() + tekst.slice(1);
 }
 
 // Huk av eller fjern haken.

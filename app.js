@@ -34,7 +34,7 @@ settTema(localStorage.getItem("tema") === "lys" ? "lys" : "mork");
 function trygg(tekst) {
   const div = document.createElement("div");
   div.textContent = tekst;
-  return div.innerHTML;
+  return div.innerHTML.replace(/"/g, "&quot;");
 }
 
 function ikon(navn) {
@@ -53,7 +53,9 @@ function antallOmrader(jobb) {
 }
 
 function typeTekst(jobb) {
-  return erProsjekt(jobb) ? "Prosjekt · " + antallOmrader(jobb) + " områder" : "Service";
+  if (!erProsjekt(jobb)) return "Service";
+  const n = antallOmrader(jobb);
+  return "Prosjekt · " + n + (n === 1 ? " område" : " områder");
 }
 
 // Tegn en liste. Første gang en skjerm åpnes glir alle radene inn.
@@ -173,19 +175,9 @@ function visJobb(animerAlle) {
   adresse.textContent = jobb.adresse;
   adresse.hidden = !jobb.adresse;
 
+  // Oppgaver, gruppert etter område
+  tegnOppgaver(jobb, animerAlle);
   oppdaterJobbFremdrift(jobb);
-
-  // Oppgaver
-  tegnListe(document.getElementById("oppgaveliste"), jobb.oppgaver, function (oppgave) {
-    return '<label class="oppgave">' +
-        '<input type="checkbox" class="skjult avkrysning" data-id="' + oppgave.id + '"' + (oppgave.gjort ? " checked" : "") + ">" +
-        '<span class="sjekk">' + ikon("hake") + "</span>" +
-        '<span class="rad-tekst">' +
-          '<span class="tittel">' + trygg(oppgave.tekst) + "</span>" +
-          (oppgave.notat ? '<span class="detalj">' + trygg(oppgave.notat) + "</span>" : "") +
-        "</span>" +
-      "</label>";
-  }, animerAlle);
   document.getElementById("tom-oppgaver").hidden = jobb.oppgaver.length > 0;
 
   // Materiell (legges inn i steg 8)
@@ -195,6 +187,39 @@ function visJobb(animerAlle) {
   }, animerAlle);
   document.getElementById("tom-materiell").hidden = jobb.materiell.length > 0;
   document.getElementById("antall-materiell").textContent = jobb.materiell.length || "";
+}
+
+// Oppgaver uten område øverst, så én seksjon per område (SLUSA, KONTOR 104 ...)
+function tegnOppgaver(jobb, animerAlle) {
+  const boks = document.getElementById("oppgaver");
+  const gamleIder = Array.from(boks.querySelectorAll("li")).map(function (li) { return li.dataset.id; });
+  boks.classList.toggle("rolig", !animerAlle);
+
+  function rad(oppgave) {
+    const ny = gamleIder.indexOf(oppgave.id) === -1 ? "ny" : "";
+    return '<li class="' + ny + '" data-id="' + oppgave.id + '"><div class="oppgave">' +
+        '<label class="sjekk-flate" aria-label="Huk av">' +
+          '<input type="checkbox" class="skjult avkrysning" data-id="' + oppgave.id + '"' + (oppgave.gjort ? " checked" : "") + ">" +
+          '<span class="sjekk">' + ikon("hake") + "</span>" +
+        "</label>" +
+        '<button type="button" class="oppgave-tekst" data-id="' + oppgave.id + '">' +
+          '<span class="tittel">' + trygg(oppgave.tekst) + "</span>" +
+          (oppgave.notat ? '<span class="detalj">' + trygg(oppgave.notat) + "</span>" : "") +
+        "</button>" +
+      "</div></li>";
+  }
+
+  const utenOmrade = jobb.oppgaver.filter(function (o) { return !o.omrade; });
+  let html = "";
+  if (utenOmrade.length) {
+    html += '<ul class="liste">' + utenOmrade.map(rad).join("") + "</ul>";
+  }
+  omraderIJobb(jobb).forEach(function (omrade) {
+    const oppgaver = jobb.oppgaver.filter(function (o) { return o.omrade === omrade; });
+    html += '<h3 class="omrade"><span>' + trygg(omrade) + '</span><span class="tall" data-omrade="' + trygg(omrade) + '"></span></h3>' +
+      '<ul class="liste">' + oppgaver.map(rad).join("") + "</ul>";
+  });
+  boks.innerHTML = html;
 }
 
 // Bare tall og stripe (brukes når en oppgave hukes av, så lista ikke tegnes på nytt)
@@ -212,14 +237,28 @@ function oppdaterJobbFremdrift(jobb) {
   stripe.firstElementChild.style.setProperty("--p", prosent + "%");
 
   document.getElementById("antall-oppgaver").textContent = f.total || "";
+
+  // "1/2" ved hver områdeoverskrift
+  document.querySelectorAll("#oppgaver [data-omrade]").forEach(function (teller) {
+    const oppgaver = jobb.oppgaver.filter(function (o) { return o.omrade === teller.dataset.omrade; });
+    const gjort = oppgaver.filter(function (o) { return o.gjort; }).length;
+    teller.textContent = gjort + "/" + oppgaver.length;
+  });
 }
 
 // Huk av / fjern hake: lagre med en gang
-document.getElementById("oppgaveliste").addEventListener("change", function (hendelse) {
+const oppgaveBoks = document.getElementById("oppgaver");
+oppgaveBoks.addEventListener("change", function (hendelse) {
   const boks = hendelse.target;
   if (!boks.classList.contains("avkrysning")) return;
   settOppgaveGjort(aktivJobbId, boks.dataset.id, boks.checked);
   oppdaterJobbFremdrift(finnJobb(aktivJobbId));
+});
+
+// Trykk på teksten: åpne oppgaven for å skrive notat / velge område
+oppgaveBoks.addEventListener("click", function (hendelse) {
+  const knapp = hendelse.target.closest(".oppgave-tekst");
+  if (knapp) apneRediger(knapp.dataset.id);
 });
 
 
@@ -229,11 +268,32 @@ const arkBakgrunn = document.getElementById("ark-bakgrunn");
 const nyJobbArk = document.getElementById("ny-jobb");
 const nyOppgaveArk = document.getElementById("ny-oppgave");
 
-function apneArk(ark) {
+function apneArk(ark, felt) {
   lukkArk();
   arkBakgrunn.hidden = false;
   ark.hidden = false;
-  ark.querySelector("input").focus();  // tastaturet kommer opp med en gang
+  (felt || ark.querySelector("input")).focus();  // tastaturet kommer opp med en gang
+}
+
+// Brikker med områdene som finnes i jobben. Trykk = fyll inn feltet, trykk igjen = fjern.
+function tegnBrikker(beholder, felt) {
+  const jobb = finnJobb(aktivJobbId);
+  const valgt = felt.value.trim().toLowerCase();
+  beholder.innerHTML = omraderIJobb(jobb).map(function (omrade) {
+    const klasse = omrade.toLowerCase() === valgt ? "brikke valgt" : "brikke";
+    return '<button type="button" class="' + klasse + '" data-omrade="' + trygg(omrade) + '">' + trygg(omrade) + "</button>";
+  }).join("");
+}
+
+function kobleBrikker(beholder, felt, etterValg) {
+  beholder.addEventListener("click", function (hendelse) {
+    const brikke = hendelse.target.closest(".brikke");
+    if (!brikke) return;
+    felt.value = brikke.classList.contains("valgt") ? "" : brikke.dataset.omrade;
+    tegnBrikker(beholder, felt);
+    etterValg.focus();
+  });
+  felt.addEventListener("input", function () { tegnBrikker(beholder, felt); });
 }
 
 function lukkArk() {
@@ -265,15 +325,56 @@ nyJobbArk.addEventListener("submit", function (hendelse) {
   visJobber(false);
 });
 
-// Ny oppgave: Enter lagrer, feltet tømmes, klar for neste (under 5 sekunder)
+// Ny oppgave: Enter lagrer, feltet tømmes, klar for neste (under 5 sekunder).
+// Området blir stående, så man kan legge inn mange oppgaver i samme område på rad.
+const nyOppgaveTekst = document.getElementById("ny-oppgave-tekst");
+const nyOppgaveOmrade = document.getElementById("ny-oppgave-omrade");
+const nyOppgaveBrikker = document.getElementById("ny-oppgave-brikker");
+kobleBrikker(nyOppgaveBrikker, nyOppgaveOmrade, nyOppgaveTekst);
+
 nyOppgaveArk.addEventListener("submit", function (hendelse) {
   hendelse.preventDefault();
-  const felt = document.getElementById("ny-oppgave-tekst");
-  if (!felt.value.trim()) return felt.focus();
+  if (!nyOppgaveTekst.value.trim()) return nyOppgaveTekst.focus();
 
-  lagOppgave(aktivJobbId, felt.value);
-  felt.value = "";
-  felt.focus();
+  const oppgave = lagOppgave(aktivJobbId, nyOppgaveTekst.value, nyOppgaveOmrade.value);
+  nyOppgaveTekst.value = "";
+  nyOppgaveOmrade.value = oppgave.omrade;  // ryddet skrivemåte, f.eks. "Slusa"
+  nyOppgaveTekst.focus();
+  visJobb(false);
+  tegnBrikker(nyOppgaveBrikker, nyOppgaveOmrade);
+});
+
+// Endre oppgave
+const redigerArk = document.getElementById("rediger-oppgave");
+const redigerTekst = document.getElementById("rediger-tekst");
+const redigerNotat = document.getElementById("rediger-notat");
+const redigerOmrade = document.getElementById("rediger-omrade");
+const redigerBrikker = document.getElementById("rediger-brikker");
+let redigerId = null;
+kobleBrikker(redigerBrikker, redigerOmrade, redigerNotat);
+
+function apneRediger(oppgaveId) {
+  const oppgave = finnJobb(aktivJobbId).oppgaver.find(function (o) { return o.id === oppgaveId; });
+  if (!oppgave) return;
+  apneArk(redigerArk, redigerNotat);   // lukker andre ark og tømmer feltene først
+  redigerId = oppgaveId;
+  redigerTekst.value = oppgave.tekst;
+  redigerNotat.value = oppgave.notat;
+  redigerOmrade.value = oppgave.omrade;
+  tegnBrikker(redigerBrikker, redigerOmrade);
+}
+
+redigerArk.addEventListener("submit", function (hendelse) {
+  hendelse.preventDefault();
+  endreOppgave(aktivJobbId, redigerId, redigerTekst.value, redigerNotat.value, redigerOmrade.value);
+  lukkArk();
+  visJobb(false);
+});
+
+document.getElementById("slett-oppgave").addEventListener("click", function () {
+  if (!confirm("Slette oppgaven?")) return;
+  slettOppgave(aktivJobbId, redigerId);
+  lukkArk();
   visJobb(false);
 });
 
@@ -281,7 +382,8 @@ nyOppgaveArk.addEventListener("submit", function (hendelse) {
 document.querySelector(".pluss").addEventListener("click", function () {
   if (aktivJobbId) {
     document.getElementById("fane-oppgaver").checked = true;
-    apneArk(nyOppgaveArk);
+    apneArk(nyOppgaveArk, nyOppgaveTekst);
+    tegnBrikker(nyOppgaveBrikker, nyOppgaveOmrade);
   } else {
     apneArk(nyJobbArk);
   }

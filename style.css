@@ -442,9 +442,24 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  width: 100%;
   min-height: var(--trykk);
   padding: 16px 0;
+  text-align: left;
+  transition: opacity .15s;
 }
+button.materialrad:active { opacity: .6; }
+
+/* Antall + enhet på én rad i materiell-arket */
+.antall-rad {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+.antall-felt { flex: none; width: 80px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.antall-rad .brikker { margin-top: 0; }
+.antall-rad .brikke { min-width: 48px; }
 .materialrad .tittel { font-weight: 500; }
 .antall {
   font-size: 16px;

@@ -52,6 +52,17 @@ function antallOmrader(jobb) {
   return new Set(omrader).size;
 }
 
+// "25 m", "1,5 m", "3 stk" (norsk komma)
+function visAntall(m) {
+  return m.antall.toLocaleString("nb-NO") + " " + trygg(m.enhet);
+}
+
+// Les tall skrevet med komma eller punktum. Tomt eller ugyldig blir 1.
+function lesAntall(tekst) {
+  const tall = parseFloat(tekst.replace(",", "."));
+  return tall > 0 ? tall : 1;
+}
+
 function typeTekst(jobb) {
   if (!erProsjekt(jobb)) return "Service";
   const n = antallOmrader(jobb);
@@ -180,10 +191,11 @@ function visJobb(animerAlle) {
   oppdaterJobbFremdrift(jobb);
   document.getElementById("tom-oppgaver").hidden = jobb.oppgaver.length > 0;
 
-  // Materiell (legges inn i steg 8)
+  // Materiell. Trykk på en linje for å endre den.
   tegnListe(document.getElementById("materialliste"), jobb.materiell, function (m) {
-    return '<div class="materialrad"><span class="tittel">' + trygg(m.navn) + "</span>" +
-      '<span class="antall">' + m.antall + " " + trygg(m.enhet || "") + "</span></div>";
+    return '<button type="button" class="materialrad" data-id="' + m.id + '">' +
+      '<span class="tittel">' + trygg(m.navn) + "</span>" +
+      '<span class="antall">' + visAntall(m) + "</span></button>";
   }, animerAlle);
   document.getElementById("tom-materiell").hidden = jobb.materiell.length > 0;
   document.getElementById("antall-materiell").textContent = jobb.materiell.length || "";
@@ -378,14 +390,80 @@ document.getElementById("slett-oppgave").addEventListener("click", function () {
   visJobb(false);
 });
 
-// + knappen: ny oppgave inne i en jobb, ellers ny jobb
+// Materiell: samme ark brukes til nytt og til å endre
+const materiellArk = document.getElementById("materiell-ark");
+const materiellNavn = document.getElementById("materiell-navn");
+const materiellAntall = document.getElementById("materiell-antall");
+const materiellEnheter = document.getElementById("materiell-enheter");
+let valgtEnhet = "stk";
+let redigerMateriellId = null;   // null = nytt materiell
+
+function velgEnhet(enhet) {
+  valgtEnhet = enhet;
+  materiellEnheter.querySelectorAll(".brikke").forEach(function (b) {
+    b.classList.toggle("valgt", b.dataset.enhet === enhet);
+  });
+}
+
+materiellEnheter.addEventListener("click", function (hendelse) {
+  const brikke = hendelse.target.closest(".brikke");
+  if (brikke) velgEnhet(brikke.dataset.enhet);
+});
+
+function apneMateriell(materiellId) {
+  const m = materiellId && finnJobb(aktivJobbId).materiell.find(function (x) { return x.id === materiellId; });
+  apneArk(materiellArk, materiellNavn);
+  redigerMateriellId = m ? m.id : null;
+  document.getElementById("materiell-etikett").textContent = m ? "Materiell" : "Nytt materiell";
+  document.getElementById("materiell-lagre").textContent = m ? "Lagre" : "Legg til";
+  document.getElementById("slett-materiell").hidden = !m;
+  if (m) {
+    materiellNavn.value = m.navn;
+    materiellAntall.value = m.antall.toLocaleString("nb-NO");
+  }
+  velgEnhet(m ? m.enhet : "stk");
+}
+
+materiellArk.addEventListener("submit", function (hendelse) {
+  hendelse.preventDefault();
+  if (!materiellNavn.value.trim()) return materiellNavn.focus();
+  const antall = lesAntall(materiellAntall.value);
+
+  if (redigerMateriellId) {
+    endreMateriell(aktivJobbId, redigerMateriellId, materiellNavn.value, antall, valgtEnhet);
+    lukkArk();
+  } else {
+    // Nytt: tøm feltene og stå klar for neste
+    lagMateriell(aktivJobbId, materiellNavn.value, antall, valgtEnhet);
+    materiellNavn.value = "";
+    materiellAntall.value = "";
+    velgEnhet("stk");
+    materiellNavn.focus();
+  }
+  visJobb(false);
+});
+
+document.getElementById("slett-materiell").addEventListener("click", function () {
+  if (!confirm("Slette materiellet?")) return;
+  slettMateriell(aktivJobbId, redigerMateriellId);
+  lukkArk();
+  visJobb(false);
+});
+
+document.getElementById("materialliste").addEventListener("click", function (hendelse) {
+  const rad = hendelse.target.closest(".materialrad");
+  if (rad) apneMateriell(rad.dataset.id);
+});
+
+// + knappen: inne i en jobb legger den til på fanen du står på, ellers ny jobb
 document.querySelector(".pluss").addEventListener("click", function () {
-  if (aktivJobbId) {
-    document.getElementById("fane-oppgaver").checked = true;
+  if (!aktivJobbId) {
+    apneArk(nyJobbArk);
+  } else if (document.getElementById("fane-materiell").checked) {
+    apneMateriell(null);
+  } else {
     apneArk(nyOppgaveArk, nyOppgaveTekst);
     tegnBrikker(nyOppgaveBrikker, nyOppgaveOmrade);
-  } else {
-    apneArk(nyJobbArk);
   }
 });
 

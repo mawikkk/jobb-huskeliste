@@ -118,6 +118,45 @@ function slettOppgave(jobbId, oppgaveId) {
   });
 }
 
+// ----- Materiell -----
+
+// Legg til materiell. Finnes samme navn og enhet fra før i jobben, legges antallet til
+// (10 m kabel + 5 m kabel = 15 m kabel) i stedet for å lage en ny linje.
+function lagMateriell(jobbId, navn, antall, enhet) {
+  navn = navn.trim();
+  endreJobb(jobbId, function (jobb) {
+    const finnes = jobb.materiell.find(function (m) {
+      return m.navn.toLowerCase() === navn.toLowerCase() && m.enhet === enhet;
+    });
+    if (finnes) {
+      finnes.antall = rundAv(finnes.antall + antall);
+    } else {
+      jobb.materiell.push({ id: lagId(), navn: navn, antall: antall, enhet: enhet });
+    }
+  });
+}
+
+function endreMateriell(jobbId, materiellId, navn, antall, enhet) {
+  endreJobb(jobbId, function (jobb) {
+    const m = jobb.materiell.find(function (m) { return m.id === materiellId; });
+    if (!m) return;
+    m.navn = navn.trim() || m.navn;
+    m.antall = antall;
+    m.enhet = enhet;
+  });
+}
+
+function slettMateriell(jobbId, materiellId) {
+  endreJobb(jobbId, function (jobb) {
+    jobb.materiell = jobb.materiell.filter(function (m) { return m.id !== materiellId; });
+  });
+}
+
+// Unngå tall som 0.30000000000000004
+function rundAv(tall) {
+  return Math.round(tall * 100) / 100;
+}
+
 // ----- Områder -----
 
 // Alle områder i en jobb, i den rekkefølgen de først ble brukt.

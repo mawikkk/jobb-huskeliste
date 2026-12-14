@@ -117,11 +117,12 @@
       </div>
     </div>
 
-    <!-- Fane: Materiell (legges inn i steg 8) -->
+    <!-- Fane: Materiell -->
     <div class="panel panel-materiell">
       <ul class="liste" id="materialliste"></ul>
       <div class="tomt liten" id="tom-materiell" hidden>
         <p class="tomt-tittel">Ingen materiell ennå</p>
+        <p class="tomt-tekst">Trykk + for å legge til</p>
       </div>
     </div>
   </main>
@@ -149,6 +150,27 @@
     <div class="ark-knapper">
       <button class="knapp rolig lukk-ark" type="button">Ferdig</button>
       <button class="knapp" type="submit">Legg til</button>
+    </div>
+  </form>
+
+  <!-- Ark for materiell: nytt eller endre -->
+  <form class="ark" id="materiell-ark" hidden autocomplete="off">
+    <p class="etikett" id="materiell-etikett">Nytt materiell</p>
+    <input class="felt stort" id="materiell-navn" placeholder="F.eks. PFSP 3G1,5" enterkeyhint="done">
+    <div class="antall-rad">
+      <input class="felt antall-felt" id="materiell-antall" inputmode="decimal" placeholder="1" enterkeyhint="done">
+      <div class="brikker" id="materiell-enheter">
+        <button type="button" class="brikke" data-enhet="stk">stk</button>
+        <button type="button" class="brikke" data-enhet="m">m</button>
+        <button type="button" class="brikke" data-enhet="pk">pk</button>
+        <button type="button" class="brikke" data-enhet="rull">rull</button>
+      </div>
+    </div>
+    <div class="ark-knapper">
+      <button class="knapp rolig fare" type="button" id="slett-materiell">Slett</button>
+      <span class="luft"></span>
+      <button class="knapp rolig lukk-ark" type="button">Ferdig</button>
+      <button class="knapp" type="submit" id="materiell-lagre">Legg til</button>
     </div>
   </form>
 

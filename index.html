@@ -50,6 +50,10 @@
       <path d="M9 14 4 9l5-5"/>
       <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>
     </symbol>
+    <symbol id="i-kamera" viewBox="0 0 24 24">
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+      <circle cx="12" cy="13" r="3"/>
+    </symbol>
     <symbol id="i-sol" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="4"/>
       <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
@@ -119,6 +123,12 @@
         <div class="tekstlinje"><span id="jobb-fremdrift"></span><span class="tall" id="jobb-prosent"></span></div>
         <div class="stripe" id="jobb-stripe"><i></i></div>
       </div>
+
+      <!-- Bilde av arket (valgfritt) -->
+      <div class="arkbilde-rad">
+        <button class="knapp rolig" type="button" id="legg-til-bilde"><svg class="ikon"><use href="#i-kamera"/></svg>Bilde av arket</button>
+        <button class="arkbilde" type="button" id="vis-bilde" hidden><img id="arkbilde-liten" alt="Bilde av arket"></button>
+      </div>
     </header>
 
     <!-- Faner: Oppgaver / Materiell -->
@@ -171,6 +181,20 @@
       <p class="tomt-tekst">Ferdige jobber havner her</p>
     </div>
   </main>
+
+  <!-- Bildevisning i fullskjerm -->
+  <div class="bildevisning" id="bildevisning" hidden>
+    <img id="arkbilde-stor" alt="Bilde av arket">
+    <div class="bildevisning-knapper">
+      <button class="knapp rolig fare" type="button" id="fjern-bilde">Fjern</button>
+      <span class="luft"></span>
+      <button class="knapp rolig" type="button" id="bytt-bilde">Bytt bilde</button>
+      <button class="knapp" type="button" id="lukk-bilde">Lukk</button>
+    </div>
+  </div>
+
+  <!-- Usynlig filvelger: åpner kamera eller bilder på telefonen -->
+  <input type="file" accept="image/*" id="bildevalg" hidden>
 
   <!-- Bakgrunn bak arkene -->
   <div class="ark-bakgrunn" id="ark-bakgrunn" hidden></div>

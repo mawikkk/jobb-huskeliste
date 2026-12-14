@@ -86,8 +86,10 @@ function settJobbFerdig(id, ferdig) {
   });
 }
 
-// Slett én jobb for godt.
+// Slett én jobb for godt (også bildet av arket).
 function slettJobb(id) {
+  const jobb = finnJobb(id);
+  if (jobb && jobb.bildeId) slettBilde(jobb.bildeId);
   const data = lesData();
   data.jobber = data.jobber.filter(function (jobb) { return jobb.id !== id; });
   lagreData(data);
@@ -184,6 +186,45 @@ function samletMateriell() {
 // Unngå tall som 0.30000000000000004
 function rundAv(tall) {
   return Math.round(tall * 100) / 100;
+}
+
+// ----- Bilder av arket -----
+// Bilder er for store for localStorage, så de ligger i IndexedDB (en større lagringsplass
+// i nettleseren). Jobben husker bare bildets id i feltet bildeId.
+
+function apneBildeDb() {
+  return new Promise(function (ok, feil) {
+    const foresporsel = indexedDB.open("jobb-huskeliste-bilder", 1);
+    foresporsel.onupgradeneeded = function () { foresporsel.result.createObjectStore("bilder"); };
+    foresporsel.onsuccess = function () { ok(foresporsel.result); };
+    foresporsel.onerror = function () { feil(foresporsel.error); };
+  });
+}
+
+// Kjør én operasjon mot bildelageret og vent til den er ferdig
+async function bildeOperasjon(modus, gjor) {
+  const db = await apneBildeDb();
+  return new Promise(function (ok, feil) {
+    const tx = db.transaction("bilder", modus);
+    const foresporsel = gjor(tx.objectStore("bilder"));
+    tx.oncomplete = function () { ok(foresporsel && foresporsel.result); };
+    tx.onerror = function () { feil(tx.error); };
+  });
+}
+
+// Lagre et bilde. Returnerer id-en.
+async function lagreBilde(blob) {
+  const id = lagId();
+  await bildeOperasjon("readwrite", function (lager) { return lager.put(blob, id); });
+  return id;
+}
+
+function hentBilde(id) {
+  return bildeOperasjon("readonly", function (lager) { return lager.get(id); });
+}
+
+function slettBilde(id) {
+  return bildeOperasjon("readwrite", function (lager) { return lager.delete(id); });
 }
 
 // ----- Områder -----

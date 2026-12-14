@@ -260,6 +260,8 @@ function visJobb(animerAlle) {
   document.getElementById("marker-ferdig").hidden = jobb.ferdig;
   document.getElementById("gjenopprett-jobb").hidden = !jobb.ferdig;
   document.getElementById("slett-jobb").hidden = !jobb.ferdig;
+
+  visArkbilde(jobb);
   document.getElementById("jobb-navn").textContent = jobb.navn;
   const adresse = document.getElementById("jobb-adresse");
   adresse.textContent = jobb.adresse;
@@ -354,6 +356,89 @@ oppgaveBoks.addEventListener("change", function (hendelse) {
 oppgaveBoks.addEventListener("click", function (hendelse) {
   const knapp = hendelse.target.closest(".oppgave-tekst");
   if (knapp) apneRediger(knapp.dataset.id);
+});
+
+
+// ===== Bilde av arket =====
+
+const bildevisning = document.getElementById("bildevisning");
+const bildevalg = document.getElementById("bildevalg");
+let lastetBildeId = null;   // bildet som allerede vises, så det ikke lastes på nytt hver gang
+let bildeUrl = null;
+
+async function visArkbilde(jobb) {
+  const leggTil = document.getElementById("legg-til-bilde");
+  const vis = document.getElementById("vis-bilde");
+  leggTil.hidden = !!jobb.bildeId;
+  vis.hidden = !jobb.bildeId;
+  if (!jobb.bildeId || jobb.bildeId === lastetBildeId) return;
+
+  const blob = await hentBilde(jobb.bildeId);
+  if (aktivJobbId !== jobb.id) return;   // brukeren har gått videre mens bildet ble hentet
+  if (!blob) {                           // bildet finnes ikke lenger
+    leggTil.hidden = false;
+    vis.hidden = true;
+    return;
+  }
+  if (bildeUrl) URL.revokeObjectURL(bildeUrl);
+  bildeUrl = URL.createObjectURL(blob);
+  lastetBildeId = jobb.bildeId;
+  document.getElementById("arkbilde-liten").src = bildeUrl;
+  document.getElementById("arkbilde-stor").src = bildeUrl;
+}
+
+// Gjør bildet mindre før lagring (maks 1600 px, JPEG), så telefonen ikke fylles opp.
+// Et mobilbilde på 4–5 MB blir da ca. 200–400 kB, og teksten på arket er fortsatt lesbar.
+function krympBilde(fil) {
+  return new Promise(function (ok, feil) {
+    const bilde = new Image();
+    const url = URL.createObjectURL(fil);
+    bilde.onload = function () {
+      const skala = Math.min(1, 1600 / Math.max(bilde.width, bilde.height));
+      const lerret = document.createElement("canvas");
+      lerret.width = Math.round(bilde.width * skala);
+      lerret.height = Math.round(bilde.height * skala);
+      lerret.getContext("2d").drawImage(bilde, 0, 0, lerret.width, lerret.height);
+      URL.revokeObjectURL(url);
+      lerret.toBlob(function (blob) { blob ? ok(blob) : feil(new Error("Kunne ikke lage bilde")); }, "image/jpeg", 0.8);
+    };
+    bilde.onerror = function () { URL.revokeObjectURL(url); feil(new Error("Kunne ikke lese bildet")); };
+    bilde.src = url;
+  });
+}
+
+document.getElementById("legg-til-bilde").addEventListener("click", function () { bildevalg.click(); });
+document.getElementById("bytt-bilde").addEventListener("click", function () { bildevalg.click(); });
+document.getElementById("vis-bilde").addEventListener("click", function () { bildevisning.hidden = false; });
+document.getElementById("lukk-bilde").addEventListener("click", function () { bildevisning.hidden = true; });
+
+// Nytt bilde valgt (eller tatt med kameraet)
+bildevalg.addEventListener("change", async function () {
+  const fil = bildevalg.files[0];
+  bildevalg.value = "";   // så samme bilde kan velges igjen senere
+  if (!fil) return;
+  const jobbId = aktivJobbId;
+  try {
+    const nyId = await lagreBilde(await krympBilde(fil));
+    const gammelId = finnJobb(jobbId).bildeId;
+    endreJobb(jobbId, function (jobb) { jobb.bildeId = nyId; });
+    if (gammelId) slettBilde(gammelId);
+    bildevisning.hidden = true;
+    if (aktivJobbId === jobbId) visJobb(false);
+  } catch (feil) {
+    alert("Bildet kunne ikke lagres. Prøv et annet bilde.");
+    console.error(feil);
+  }
+});
+
+document.getElementById("fjern-bilde").addEventListener("click", function () {
+  if (!confirm("Fjerne bildet av arket?")) return;
+  const jobb = finnJobb(aktivJobbId);
+  if (jobb.bildeId) slettBilde(jobb.bildeId);
+  endreJobb(aktivJobbId, function (j) { j.bildeId = null; });
+  lastetBildeId = null;
+  bildevisning.hidden = true;
+  visJobb(false);
 });
 
 
@@ -497,6 +582,7 @@ function kobleBrikker(beholder, felt, etterValg) {
 
 function lukkArk() {
   arkBakgrunn.hidden = true;
+  document.getElementById("bildevisning").hidden = true;
   document.querySelectorAll(".ark").forEach(function (ark) {
     ark.hidden = true;
     ark.reset();

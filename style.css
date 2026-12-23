@@ -119,10 +119,10 @@ b { font-weight: 600; color: var(--tekst); }
 .liste > li:nth-child(n+6) { animation-delay: .32s; }
 /* Når lista tegnes på nytt (f.eks. etter ny jobb), skal ikke alt gli inn igjen */
 .liste.rolig > li,
-.rolig > .liste > li,
-.rolig > .omrade { animation: none; }
+#oppgaver.rolig .liste > li,
+#oppgaver.rolig .omrade { animation: none; }
 .liste.rolig > li.ny,
-.rolig > .liste > li.ny { animation: ny-rad .4s cubic-bezier(.2, .7, .2, 1) .12s both; }
+#oppgaver.rolig .liste > li.ny { animation: ny-rad .4s cubic-bezier(.2, .7, .2, 1) .12s both; }
 @keyframes ny-rad {
   from { opacity: 0; transform: translateX(-36px); }
   to   { opacity: 1; transform: none; }
@@ -388,20 +388,41 @@ h1 {
 #fane-materiell:checked ~ .panel-materiell { display: block; }
 .panel-materiell { padding-top: 12px; }
 
-/* Områdeoverskrift (SLUSA osv.) */
-.omrade {
+/* Områdeoverskrift (SLUSA osv.). Trykk for å folde sammen eller ut. */
+.omrade-knapp {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 36px 20px 0;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--trykk);
+  padding: 18px 20px 10px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
+  text-align: left;
   color: var(--lys);
+  transition: opacity .15s;
 }
-.omrade .tall { color: var(--tekst-svakest); letter-spacing: 0; }
-.omrade + .liste { margin-top: 4px; }
+.omrade-knapp:active { opacity: .6; }
+.omrade-knapp span:first-child { flex: 1; min-width: 0; }
+.omrade-knapp .tall { color: var(--tekst-svakest); letter-spacing: 0; }
+.omrade-knapp .ikon {
+  width: 18px;
+  height: 18px;
+  color: var(--tekst-svakest);
+  transition: transform .25s ease;
+}
+.foldet .omrade-knapp .ikon { transform: rotate(-90deg); }
+
+/* Folding: høyden går mykt mellom full og null */
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .28s cubic-bezier(.2, .7, .2, 1), visibility .28s;
+}
+.fold > .liste { min-height: 0; overflow: hidden; }
+.foldet .fold { grid-template-rows: 0fr; visibility: hidden; }
 
 /* Oppgave: ringen huker av, teksten åpner oppgaven for notat/område */
 .oppgave {
@@ -429,8 +450,8 @@ h1 {
 }
 .oppgave-tekst:active { opacity: .6; }
 
-/* ===== Sveip for å fullføre ===== */
-/* Raden ligger oppå en farget flate. Når du drar raden til høyre, kommer flaten fram. */
+/* ===== Sveip: høyre = gjort, venstre = slett ===== */
+/* Raden ligger oppå to fargede flater. Når du drar raden, kommer den ene fram. */
 #oppgaver .liste { margin: 0; }
 #oppgaver .liste > li {
   position: relative;
@@ -473,8 +494,18 @@ h1 {
   stroke-width: 2.5;
   transition: transform .2s cubic-bezier(.3, 1.6, .5, 1);
 }
-.sveip-bak.klar { background: var(--lys); color: var(--bakgrunn); }
-.sveip-bak.klar .ikon { transform: scale(1.2); }
+.sveip-slett {
+  display: none;
+  justify-content: flex-end;
+  padding: 0 26px 0 0;
+  background: color-mix(in srgb, var(--fare) 18%, var(--bakgrunn));
+  color: var(--fare);
+}
+.mot-venstre .sveip-slett { display: flex; }
+.mot-venstre .sveip-gjort { display: none; }
+.klar .sveip-gjort { background: var(--lys); color: var(--bakgrunn); }
+.klar .sveip-slett { background: var(--fare); color: var(--bakgrunn); }
+.klar .sveip-bak .ikon { transform: scale(1.2); }
 
 .sjekk {
   flex: none;
@@ -499,8 +530,8 @@ h1 {
 .avkrysning:checked + .sjekk {
   background: var(--lys);
   border-color: var(--lys);
-  animation: pop .3s ease;
 }
+.sjekk.popp { animation: pop .3s ease; }
 .avkrysning:checked + .sjekk .ikon { transform: scale(1); }
 
 .oppgave .tittel { font-weight: 500; transition: color .25s; }
@@ -660,6 +691,35 @@ button.materialrad:active { opacity: .6; }
 .pluss .ikon { width: 24px; height: 24px; stroke-width: 2.5; transition: transform .25s ease; }
 .pluss:active { transform: scale(.9); }
 .pluss:active .ikon { transform: rotate(90deg); }
+
+/* ===== Angre-melding ===== */
+/* Ligger til venstre for + knappen, så begge kan trykkes */
+.angre-melding {
+  position: fixed;
+  z-index: 50;
+  left: max(20px, calc(50% - 280px));
+  right: calc(max(20px, calc(50% - 280px)) + 60px);
+  bottom: calc(var(--meny) + 16px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--trykk);
+  padding-left: 18px;
+  border: 1px solid var(--linje);
+  border-radius: 16px;
+  background: var(--flate);
+  font-size: 15px;
+  font-weight: 500;
+  animation: inn .3s cubic-bezier(.2, .7, .2, 1) both;
+}
+.angre-melding button {
+  min-height: var(--trykk);
+  padding: 0 18px;
+  font-weight: 700;
+  color: var(--aksent);
+}
+.angre-melding button:active { opacity: .6; }
 
 /* ===== Bunnmeny ===== */
 .bunnmeny {

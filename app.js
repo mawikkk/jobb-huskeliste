@@ -127,8 +127,8 @@ function visSkjerm() {
     apneNyOppgaveIJobb = null;
   } else {
     aktivJobbId = null;
-    if (skjerm === "materiell") visSamletMateriell();
-    if (skjerm === "fullfort") visFullfort();
+    if (skjerm === "materiell") visSamletMateriell(true);
+    if (skjerm === "fullfort") visFullfort(true);
     visJobber(true);  // holder også telleren i bunnmenyen oppdatert
   }
 }
@@ -136,7 +136,7 @@ function visSkjerm() {
 
 // ===== Fullført =====
 
-function visFullfort() {
+function visFullfort(animerAlle) {
   // Sist ferdige øverst
   const jobber = alleJobber()
     .filter(function (j) { return j.ferdig; })
@@ -150,13 +150,13 @@ function visFullfort() {
   tegnListe(document.getElementById("fullfort-liste"), jobber, function (jobb) {
     const dato = new Date(jobb.ferdigDato || jobb.opprettet).toLocaleDateString("nb-NO", { day: "numeric", month: "short" });
     return jobbRad(jobb, "Ferdig " + dato + " · " + typeTekst(jobb), "ferdigjobb");
-  }, true);
+  }, animerAlle);
 }
 
 
 // ===== Samlet materialliste =====
 
-function visSamletMateriell() {
+function visSamletMateriell(animerAlle) {
   const linjer = samletMateriell();
   const antallJobber = aktiveJobber().filter(function (j) { return alleMateriell(j).length; }).length;
 
@@ -181,7 +181,7 @@ function visSamletMateriell() {
         "</span>" +
         '<span class="antall">' + visAntall(linje) + "</span>" +
       "</div>";
-  }, true);
+  }, animerAlle);
 }
 
 window.addEventListener("hashchange", visSkjerm);
@@ -318,7 +318,8 @@ jobbNotat.addEventListener("blur", function () {
 
 window.addEventListener("resize", function () { if (aktivJobbId) tilpassNotat(); });
 
-// Oppgaver uten område øverst, så én seksjon per område (SLUSA, KONTOR 104 ...)
+// Oppgaver uten område øverst, så én seksjon per område (SLUSA, KONTOR 104 ...).
+// Ferdige oppgaver ligger nederst i sin seksjon.
 function tegnOppgaver(jobb, animerAlle) {
   const boks = document.getElementById("oppgaver");
   const gamleIder = Array.from(boks.querySelectorAll("li")).map(function (li) { return li.dataset.id; });
@@ -327,7 +328,8 @@ function tegnOppgaver(jobb, animerAlle) {
   function rad(oppgave) {
     const ny = gamleIder.indexOf(oppgave.id) === -1 ? "ny" : "";
     return '<li class="' + ny + '" data-id="' + oppgave.id + '">' +
-      '<span class="sveip-bak" aria-hidden="true">' + ikon(oppgave.gjort ? "angre" : "hake") + "</span>" +
+      '<span class="sveip-bak sveip-gjort" aria-hidden="true">' + ikon(oppgave.gjort ? "angre" : "hake") + "</span>" +
+      '<span class="sveip-bak sveip-slett" aria-hidden="true">' + ikon("soppel") + "</span>" +
       '<div class="oppgave">' +
         '<label class="sjekk-flate" aria-label="Huk av">' +
           '<input type="checkbox" class="skjult avkrysning" data-id="' + oppgave.id + '"' + (oppgave.gjort ? " checked" : "") + ">" +
@@ -340,17 +342,43 @@ function tegnOppgaver(jobb, animerAlle) {
       "</div></li>";
   }
 
-  const utenOmrade = jobb.oppgaver.filter(function (o) { return !o.omrade; });
-  let html = "";
-  if (utenOmrade.length) {
-    html += '<ul class="liste">' + utenOmrade.map(rad).join("") + "</ul>";
-  }
-  omraderIJobb(jobb).forEach(function (omrade) {
+  function liste(omrade) {
     const oppgaver = jobb.oppgaver.filter(function (o) { return o.omrade === omrade; });
-    html += '<h3 class="omrade"><span>' + trygg(omrade) + '</span><span class="tall" data-omrade="' + trygg(omrade) + '"></span></h3>' +
-      '<ul class="liste">' + oppgaver.map(rad).join("") + "</ul>";
+    const igjen = oppgaver.filter(function (o) { return !o.gjort; });
+    const gjort = oppgaver.filter(function (o) { return o.gjort; });
+    if (!oppgaver.length) return "";
+    return '<ul class="liste">' + igjen.concat(gjort).map(rad).join("") + "</ul>";
+  }
+
+  boks.innerHTML = liste("") + omraderIJobb(jobb).map(function (omrade) {
+    const foldet = jobb.foldet.indexOf(omrade) !== -1;
+    return '<section class="seksjon' + (foldet ? " foldet" : "") + '">' +
+      '<h3 class="omrade"><button type="button" class="omrade-knapp" aria-expanded="' + !foldet + '" data-navn="' + trygg(omrade) + '">' +
+        "<span>" + trygg(omrade) + '</span><span class="tall" data-omrade="' + trygg(omrade) + '"></span>' + ikon("ned") +
+      "</button></h3>" +
+      '<div class="fold">' + liste(omrade) + "</div></section>";
+  }).join("");
+}
+
+// Tegn oppgavene på nytt, og la radene gli fra der de var til der de skal.
+function flyttOppgaver(jobbId) {
+  if (aktivJobbId !== jobbId) return;
+  if (sveip) {   // ikke bytt ut radene mens fingeren drar i en av dem
+    setTimeout(function () { flyttOppgaver(jobbId); }, 200);
+    return;
+  }
+  const boks = document.getElementById("oppgaver");
+  const plass = {};
+  boks.querySelectorAll("li").forEach(function (li) { plass[li.dataset.id] = li.getBoundingClientRect().top; });
+  visJobb(false);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  boks.querySelectorAll("li").forEach(function (li) {
+    const flytt = plass[li.dataset.id] - li.getBoundingClientRect().top;
+    if (flytt) {
+      li.animate([{ transform: "translateY(" + flytt + "px)" }, { transform: "none" }],
+        { duration: 320, easing: "cubic-bezier(.2, .7, .2, 1)" });
+    }
   });
-  boks.innerHTML = html;
 }
 
 // Bare tall og stripe (brukes når en oppgave hukes av, så lista ikke tegnes på nytt)
@@ -384,14 +412,24 @@ oppgaveBoks.addEventListener("change", function (hendelse) {
   if (!boks.classList.contains("avkrysning")) return;
   settOppgaveGjort(aktivJobbId, boks.dataset.id, boks.checked);
   oppdaterJobbFremdrift(finnJobb(aktivJobbId));
-  // Ikonet bak raden: hake hvis ikke gjort, angre-pil hvis gjort
-  boks.closest("li").querySelector(".sveip-bak").innerHTML = ikon(boks.checked ? "angre" : "hake");
+  if (boks.checked) boks.nextElementSibling.classList.add("popp");
+  // La haken synes et øyeblikk før raden glir ned til de ferdige (eller opp igjen)
+  const jobbId = aktivJobbId;
+  setTimeout(function () { flyttOppgaver(jobbId); }, 400);
 });
 
 // Trykk på teksten: åpne oppgaven for å skrive notat / velge område
 oppgaveBoks.addEventListener("click", function (hendelse) {
   const knapp = hendelse.target.closest(".oppgave-tekst");
   if (knapp) apneOppgave(knapp.dataset.id);
+
+  // Trykk på et områdenavn: fold sammen eller ut
+  const omrade = hendelse.target.closest(".omrade-knapp");
+  if (omrade) {
+    const foldet = omrade.closest(".seksjon").classList.toggle("foldet");
+    omrade.setAttribute("aria-expanded", !foldet);
+    settFoldet(aktivJobbId, omrade.dataset.navn, foldet);
+  }
 });
 
 
@@ -583,7 +621,7 @@ document.getElementById("slett-jobb").addEventListener("click", function () {
 });
 
 
-// ===== Sveip til høyre for å huke av (eller angre) =====
+// ===== Sveip: høyre = huk av (eller fjern haken), venstre = slett =====
 
 const SVEIP_TERSKEL = 80;   // så mange piksler må du dra før det teller
 let sveip = null;           // sveipet som pågår akkurat nå
@@ -612,17 +650,18 @@ oppgaveBoks.addEventListener("pointermove", function (hendelse) {
     }
   }
 
-  // Bare mot høyre, og tyngre å dra forbi terskelen
-  let x = Math.max(0, dx);
-  if (x > SVEIP_TERSKEL) x = SVEIP_TERSKEL + (x - SVEIP_TERSKEL) * 0.35;
+  // Tyngre å dra forbi terskelen
+  const lengde = Math.abs(dx);
+  const x = lengde > SVEIP_TERSKEL ? SVEIP_TERSKEL + (lengde - SVEIP_TERSKEL) * 0.35 : lengde;
   sveip.dx = dx;
-  sveip.rad.style.transform = "translateX(" + x + "px)";
+  sveip.rad.style.transform = "translateX(" + (dx < 0 ? -x : x) + "px)";
 
-  // Flaten bak lyser opp når sveipet vil telle (og telefonen vibrerer litt)
-  const bak = sveip.rad.previousElementSibling;
-  const klar = dx > SVEIP_TERSKEL;
-  if (klar !== bak.classList.contains("klar")) {
-    bak.classList.toggle("klar", klar);
+  // Vis riktig flate bak (hake eller søppelkasse). Den lyser opp når sveipet vil telle.
+  const li = sveip.rad.parentElement;
+  li.classList.toggle("mot-venstre", dx < 0);
+  const klar = lengde > SVEIP_TERSKEL;
+  if (klar !== li.classList.contains("klar")) {
+    li.classList.toggle("klar", klar);
     if (klar && navigator.vibrate) navigator.vibrate(8);
   }
 });
@@ -636,18 +675,28 @@ function avsluttSveip(hendelse) {
   nettoppSveipet = true;
   setTimeout(function () { nettoppSveipet = false; }, 300);
 
-  // Raden glir tilbake på plass
+  const li = s.rad.parentElement;
+  const teller = hendelse.type === "pointerup" && Math.abs(s.dx) > SVEIP_TERSKEL;
   s.rad.style.transition = "transform .3s cubic-bezier(.2, .8, .2, 1)";
-  s.rad.style.transform = "";
 
-  if (hendelse.type === "pointerup" && s.dx > SVEIP_TERSKEL) {
+  // Mot venstre: raden glir helt ut, og oppgaven slettes
+  if (teller && s.dx < 0) {
+    s.rad.style.transform = "translateX(-100%)";
+    const jobbId = aktivJobbId;
+    const angre = slettOppgave(jobbId, li.dataset.id);
+    visAngre("Oppgave slettet", angre);
+    setTimeout(function () { flyttOppgaver(jobbId); }, 220);
+    return;
+  }
+
+  // Ellers glir raden tilbake på plass
+  s.rad.style.transform = "";
+  if (teller) {
     const boks = s.rad.querySelector(".avkrysning");
     boks.checked = !boks.checked;
     boks.dispatchEvent(new Event("change", { bubbles: true }));  // lagres som et vanlig trykk
   }
-
-  const bak = s.rad.previousElementSibling;
-  setTimeout(function () { bak.classList.remove("klar"); }, 300);
+  setTimeout(function () { li.classList.remove("klar"); }, 300);
 }
 
 oppgaveBoks.addEventListener("pointerup", avsluttSveip);
@@ -661,6 +710,46 @@ oppgaveBoks.addEventListener("click", function (hendelse) {
     nettoppSveipet = false;
   }
 }, true);
+
+
+// ===== Angre-melding nederst =====
+
+const ANGRE_TID = 6000;   // millisekunder
+const angreMelding = document.getElementById("angre-melding");
+let angreTimer = null;
+let angreHandling = null;
+
+function visAngre(tekst, angre) {
+  clearTimeout(angreTimer);
+  angreHandling = angre;
+  document.getElementById("angre-tekst").textContent = tekst;
+  angreMelding.hidden = true;
+  void angreMelding.offsetWidth;   // start animasjonen på nytt hvis en melding alt er oppe
+  angreMelding.hidden = false;
+  angreTimer = setTimeout(skjulAngre, ANGRE_TID);
+}
+
+function skjulAngre() {
+  clearTimeout(angreTimer);
+  angreMelding.hidden = true;
+  angreHandling = null;
+}
+
+document.getElementById("angre-knapp").addEventListener("click", function () {
+  const angre = angreHandling;
+  skjulAngre();
+  if (!angre) return;
+  angre();
+  oppdaterAlt();
+});
+
+// Tegn skjermen man står på, på nytt
+function oppdaterAlt() {
+  if (aktivJobbId) return visJobb(false);
+  visJobber(false);
+  visSamletMateriell(false);
+  visFullfort(false);
+}
 
 
 // ===== Ark (ny jobb, ny oppgave) =====
@@ -856,8 +945,7 @@ oppgaveArk.addEventListener("submit", function (hendelse) {
 });
 
 document.getElementById("slett-oppgave").addEventListener("click", function () {
-  if (!confirm("Slette oppgaven?")) return;
-  slettOppgave(aktivJobbId, redigerOppgaveId);
+  visAngre("Oppgave slettet", slettOppgave(aktivJobbId, redigerOppgaveId));
   lukkArk();
   visJobb(false);
 });

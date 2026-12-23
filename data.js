@@ -28,6 +28,7 @@ function klargjorJobb(jobb) {
   if (!jobb.bilder) jobb.bilder = jobb.bildeId ? [jobb.bildeId] : [];  // før: ett bilde av arket
   delete jobb.bildeId;
   if (!jobb.notat) jobb.notat = "";
+  if (!jobb.foldet) jobb.foldet = [];   // områder som er foldet sammen
   jobb.oppgaver.forEach(function (o) { if (!o.materiell) o.materiell = []; });
 }
 
@@ -55,6 +56,7 @@ function lagJobb(navn, adresse) {
     farge: (data.jobber.length % ANTALL_FARGER) + 1, // blå, lilla, rav, grønn, rosa, så på nytt
     ferdig: false,
     opprettet: Date.now(),
+    foldet: [],                               // navn på områder som er foldet sammen
     oppgaver: [],
     materiell: []
   };
@@ -118,6 +120,7 @@ function lagOppgave(jobbId, felter) {
     gjort: false
   };
   endreJobb(jobbId, function (jobb) { jobb.oppgaver.push(oppgave); });
+  settFoldet(jobbId, oppgave.omrade, false);   // så den nye oppgaven synes
   return oppgave;
 }
 
@@ -128,15 +131,27 @@ function endreOppgave(jobbId, oppgaveId, felter) {
     if (!oppgave) return;
     oppgave.tekst = felter.tekst.trim() || oppgave.tekst;
     oppgave.notat = felter.notat.trim();
+    if (oppgave.omrade !== ryddet) jobb.foldet = jobb.foldet.filter(function (o) { return o !== ryddet; });
     oppgave.omrade = ryddet;
     oppgave.materiell = felter.materiell;
   });
 }
 
-function slettOppgave(jobbId, oppgaveId) {
+// Ta et element ut av en av jobbens lister. Returnerer en funksjon som setter det
+// tilbake på samme plass (brukes av "Angre").
+function taUt(jobbId, liste, erRett) {
+  let element, plass = -1;
   endreJobb(jobbId, function (jobb) {
-    jobb.oppgaver = jobb.oppgaver.filter(function (o) { return o.id !== oppgaveId; });
+    plass = jobb[liste].findIndex(erRett);
+    if (plass !== -1) element = jobb[liste].splice(plass, 1)[0];
   });
+  return function angre() {
+    if (plass !== -1) endreJobb(jobbId, function (jobb) { jobb[liste].splice(plass, 0, element); });
+  };
+}
+
+function slettOppgave(jobbId, oppgaveId) {
+  return taUt(jobbId, "oppgaver", function (o) { return o.id === oppgaveId; });
 }
 
 // ----- Materiell -----
@@ -314,6 +329,14 @@ function omraderIJobb(jobb) {
     if (o.omrade && omrader.indexOf(o.omrade) === -1) omrader.push(o.omrade);
   });
   return omrader;
+}
+
+// Fold et område sammen eller ut, og husk det.
+function settFoldet(jobbId, omrade, foldet) {
+  endreJobb(jobbId, function (jobb) {
+    jobb.foldet = jobb.foldet.filter(function (o) { return o !== omrade; });
+    if (foldet) jobb.foldet.push(omrade);
+  });
 }
 
 // "slusa" blir "Slusa" hvis Slusa finnes fra før, ellers stor forbokstav.

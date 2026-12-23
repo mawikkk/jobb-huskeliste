@@ -403,13 +403,20 @@ h1 {
 .panel-materiell { padding-top: 12px; }
 
 /* Områdeoverskrift (SLUSA osv.). Trykk for å folde sammen eller ut. */
+.omrade { display: flex; align-items: flex-start; padding-right: 20px; }
+.omrade-meny { padding-top: 8px; }
 .omrade-knapp {
+  flex: 1;
+  min-width: 0;
+  user-select: none;             /* hold inne = valg, ikke marker tekst */
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
   min-height: var(--trykk);
-  padding: 18px 20px 10px;
+  padding: 18px 4px 10px 20px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .12em;
@@ -467,13 +474,14 @@ h1 {
 /* ===== Sveip: høyre = gjort, venstre = slett ===== */
 /* Raden ligger oppå to fargede flater. Når du drar raden, kommer den ene fram. */
 #oppgaver .liste { margin: 0; }
-#oppgaver .liste > li {
+#jobbliste, #fullfort-liste { margin: 8px 0 0; }
+:is(#oppgaver .liste, #jobbliste, #fullfort-liste) > li {
   position: relative;
   overflow: hidden;
   isolation: isolate;   /* lagene inne i raden (sveip) holdes inne i raden, så de aldri havner over menyen */
 }
-#oppgaver .liste > li + li { border-top: 0; }
-#oppgaver .liste > li + li::before {      /* skillelinjen, med luft på sidene */
+.liste:is(#oppgaver .liste, #jobbliste, #fullfort-liste) > li + li { border-top: 0; }
+.liste:is(#oppgaver .liste, #jobbliste, #fullfort-liste) > li + li::before {      /* skillelinjen, med luft på sidene */
   content: "";
   position: absolute;
   top: 0;
@@ -482,10 +490,12 @@ h1 {
   z-index: 2;
   border-top: 1px solid var(--linje);
 }
-#oppgaver .oppgave {
+#oppgaver .oppgave { padding: 0 20px; }
+.liste > li > .jobbrad { padding: 16px 20px; -webkit-touch-callout: none; }
+.mot-venstre > .jobbrad:active { opacity: 1; }   /* ellers skinner den røde flaten gjennom */
+#oppgaver .oppgave, .liste > li > .jobbrad {
   position: relative;
   z-index: 1;
-  padding: 0 20px;
   background: var(--bakgrunn);
   touch-action: pan-y;         /* loddrett = scroll, vannrett = sveip */
   user-select: none;
@@ -664,7 +674,7 @@ button.materialrad:active { opacity: .6; }
   margin-top: 40px;
   padding: 0 20px;
 }
-.knapp-ferdig.fare { color: var(--fare); }
+.knapp-ferdig.fare, .knapp-ferdig.fare .ikon { color: var(--fare); }
 
 /* Fullførte jobber: litt dempet navn */
 .ferdigjobb .tittel { color: var(--tekst-svak); }
@@ -860,6 +870,24 @@ button.materialrad:active { opacity: .6; }
 .ark-antall { flex: none; width: 52px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ark-enhet { flex: none; min-width: 28px; font-size: 14px; color: var(--tekst-svak); }
 .ark-navn { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+
+/* Valg i et ark: hele raden er en knapp */
+.arkvalg {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+  transition: opacity .15s;
+}
+.arkvalg + .arkvalg { border-top: 1px solid var(--linje); }
+.arkvalg:active { opacity: .6; }
+.arkvalg .ikon { color: var(--tekst-svak); }
+.arkvalg.fare, .arkvalg.fare .ikon { color: var(--fare); }
+.ark-sporsmal { margin-bottom: 6px; color: var(--tekst-svak); }
 
 .ark-knapper {
   display: flex;

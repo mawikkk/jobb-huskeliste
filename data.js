@@ -429,6 +429,48 @@ function settFoldet(jobbId, omrade, foldet) {
   });
 }
 
+// Flytt alle oppgaver fra ett område til et annet ("" = uten område).
+// Finnes det nye navnet fra før, slås områdene sammen. Returnerer en funksjon som angrer.
+function byttOmrade(jobbId, fra, til) {
+  const jobb = finnJobb(jobbId);
+  // Se bort fra området selv, så "slusa" kan rettes til "SLUSA"
+  const andre = { oppgaver: jobb.oppgaver.filter(function (o) { return o.omrade !== fra; }) };
+  const nytt = ryddOmrade(andre, til);
+  const ider = jobb.oppgaver.filter(function (o) { return o.omrade === fra; }).map(function (o) { return o.id; });
+  const varFoldet = jobb.foldet.indexOf(fra) !== -1;
+
+  function sett(omrade) {
+    endreJobb(jobbId, function (j) {
+      j.oppgaver.forEach(function (o) { if (ider.indexOf(o.id) !== -1) o.omrade = omrade; });
+    });
+  }
+  sett(nytt);
+  settFoldet(jobbId, fra, false);
+  if (nytt && !omraderIJobb(andre).includes(nytt)) settFoldet(jobbId, nytt, varFoldet);
+  return function angre() {
+    sett(fra);
+    settFoldet(jobbId, fra, varFoldet);
+  };
+}
+
+// Slett et område med alle oppgavene i. Returnerer en funksjon som angrer.
+function slettOmrade(jobbId, omrade) {
+  const slettet = [];   // { oppgave, plass }, i rekkefølge
+  let varFoldet = false;
+  endreJobb(jobbId, function (jobb) {
+    varFoldet = jobb.foldet.indexOf(omrade) !== -1;
+    jobb.oppgaver.forEach(function (o, plass) { if (o.omrade === omrade) slettet.push({ oppgave: o, plass: plass }); });
+    jobb.oppgaver = jobb.oppgaver.filter(function (o) { return o.omrade !== omrade; });
+  });
+  settFoldet(jobbId, omrade, false);
+  return function angre() {
+    endreJobb(jobbId, function (jobb) {
+      slettet.forEach(function (s) { jobb.oppgaver.splice(s.plass, 0, s.oppgave); });
+    });
+    settFoldet(jobbId, omrade, varFoldet);
+  };
+}
+
 // "slusa" blir "Slusa" hvis Slusa finnes fra før, ellers stor forbokstav.
 // Da blir det ikke to grupper fordi man skrev litt forskjellig.
 function ryddOmrade(jobb, omrade) {

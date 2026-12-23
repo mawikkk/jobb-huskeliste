@@ -237,7 +237,8 @@ function jobbRad(jobb, detalj, ekstraKlasse) {
     pille = '<span class="pille">' + f.gjort + "/" + f.total + "</span>";
   }
 
-  return '<a class="jobbrad jf-' + jobb.farge + " " + ekstraKlasse + '" href="#jobb=' + jobb.id + '">' +
+  return '<span class="sveip-bak sveip-slett" aria-hidden="true">' + ikon("soppel") + "</span>" +
+    '<a draggable="false" class="jobbrad jf-' + jobb.farge + " " + ekstraKlasse + '" href="#jobb=' + jobb.id + '">' +
       '<span class="jobbikon">' + ikon(erProsjekt(jobb) ? "bygg" : "hus") + "</span>" +
       '<span class="rad-tekst">' +
         '<span class="tittel">' + trygg(jobb.navn) + "</span>" +
@@ -266,7 +267,6 @@ function visJobb(animerAlle) {
   tilbake.lastChild.textContent = jobb.ferdig ? "Fullført" : "Jobber";
   document.getElementById("marker-ferdig").hidden = jobb.ferdig;
   document.getElementById("gjenopprett-jobb").hidden = !jobb.ferdig;
-  document.getElementById("slett-jobb").hidden = !jobb.ferdig;
 
   visBilder(jobb);
   document.getElementById("jobb-navn").textContent = jobb.navn;
@@ -368,7 +368,7 @@ function tegnOppgaver(jobb, animerAlle) {
     return '<section class="seksjon' + (foldet ? " foldet" : "") + '">' +
       '<h3 class="omrade"><button type="button" class="omrade-knapp" aria-expanded="' + !foldet + '" data-navn="' + trygg(omrade) + '">' +
         "<span>" + trygg(omrade) + '</span><span class="tall" data-omrade="' + trygg(omrade) + '"></span>' + ikon("ned") +
-      "</button></h3>" +
+      '</button><button type="button" class="ikonknapp omrade-meny" data-navn="' + trygg(omrade) + '" aria-label="Valg for ' + trygg(omrade) + '">' + ikon("mer") + "</button></h3>" +
       '<div class="fold">' + liste(omrade) + "</div></section>";
   }).join("");
 }
@@ -380,10 +380,14 @@ function flyttOppgaver(jobbId) {
     setTimeout(function () { flyttOppgaver(jobbId); }, 200);
     return;
   }
-  const boks = document.getElementById("oppgaver");
+  glidPaPlass(document.getElementById("oppgaver"), function () { visJobb(false); });
+}
+
+// Kjør tegn(), og la radene i boksen gli fra der de var til der de skal
+function glidPaPlass(boks, tegn) {
   const plass = {};
   boks.querySelectorAll("li").forEach(function (li) { plass[li.dataset.id] = li.getBoundingClientRect().top; });
-  visJobb(false);
+  tegn();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   boks.querySelectorAll("li").forEach(function (li) {
     const flytt = plass[li.dataset.id] - li.getBoundingClientRect().top;
@@ -436,9 +440,12 @@ oppgaveBoks.addEventListener("click", function (hendelse) {
   const knapp = hendelse.target.closest(".oppgave-tekst");
   if (knapp) apneOppgave(knapp.dataset.id);
 
+  const meny = hendelse.target.closest(".omrade-meny");
+  if (meny) apneOmrade(meny.dataset.navn);
+
   // Trykk på et områdenavn: fold sammen eller ut
   const omrade = hendelse.target.closest(".omrade-knapp");
-  if (omrade) {
+  if (omrade && !nettoppHoldt) {
     const foldet = omrade.closest(".seksjon").classList.toggle("foldet");
     omrade.setAttribute("aria-expanded", !foldet);
     settFoldet(aktivJobbId, omrade.dataset.navn, foldet);
@@ -629,101 +636,120 @@ document.getElementById("gjenopprett-jobb").addEventListener("click", function (
 });
 
 document.getElementById("slett-jobb").addEventListener("click", function () {
-  if (!confirm("Slette jobben med alle oppgaver og bilder?")) return;
-  visAngre("Jobb slettet", slettJobb(aktivJobbId));
-  location.hash = "#fullfort";
+  const varFerdig = finnJobb(aktivJobbId).ferdig;
+  if (sporOgSlettJobb(aktivJobbId)) location.hash = varFerdig ? "#fullfort" : "#jobber";
 });
 
+// Brukes både av knappen i jobben og av sveip i jobblista. Gir true hvis jobben ble slettet.
+function sporOgSlettJobb(jobbId) {
+  if (!confirm("Slette «" + finnJobb(jobbId).navn + "» med alle oppgaver og bilder?")) return false;
+  visAngre("Jobb slettet", slettJobb(jobbId));
+  return true;
+}
 
-// ===== Sveip: høyre = huk av (eller fjern haken), venstre = slett =====
+
+// ===== Sveip =====
 
 const SVEIP_TERSKEL = 80;   // så mange piksler må du dra før det teller
 let sveip = null;           // sveipet som pågår akkurat nå
 let nettoppSveipet = false; // så et sveip ikke også blir et trykk
 
-oppgaveBoks.addEventListener("pointerdown", function (hendelse) {
-  const rad = hendelse.target.closest(".oppgave");
-  if (!rad || hendelse.button > 0) return;
-  sveip = { rad: rad, id: hendelse.pointerId, startX: hendelse.clientX, startY: hendelse.clientY, dx: 0, vannrett: false };
-});
+// Gjør radene i en boks sveipbare.
+// hoyre(rad): kjøres ved sveip til høyre, raden glir tilbake. null = kan ikke dras til høyre.
+// venstre(rad): skal slette. Gir den true, glir raden ut. Lista må den tegne på nytt selv.
+function kobleSveip(boks, radVelger, hoyre, venstre) {
+  boks.addEventListener("pointerdown", function (hendelse) {
+    const rad = hendelse.target.closest(radVelger);
+    if (!rad || hendelse.button > 0) return;
+    sveip = { rad: rad, id: hendelse.pointerId, startX: hendelse.clientX, startY: hendelse.clientY, dx: 0, vannrett: false };
+  });
 
-oppgaveBoks.addEventListener("pointermove", function (hendelse) {
-  if (!sveip || hendelse.pointerId !== sveip.id) return;
-  const dx = hendelse.clientX - sveip.startX;
-  const dy = hendelse.clientY - sveip.startY;
+  boks.addEventListener("pointermove", function (hendelse) {
+    if (!sveip || hendelse.pointerId !== sveip.id) return;
+    let dx = hendelse.clientX - sveip.startX;
+    const dy = hendelse.clientY - sveip.startY;
 
-  // Bestem retning først: vannrett = sveip, loddrett = vanlig scrolling
-  if (!sveip.vannrett) {
-    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      sveip.vannrett = true;
-      sveip.rad.setPointerCapture(hendelse.pointerId);
-      sveip.rad.style.transition = "none";
-    } else {
-      if (Math.abs(dy) > 10) sveip = null;
-      return;
+    // Bestem retning først: vannrett = sveip, loddrett = vanlig scrolling
+    if (!sveip.vannrett) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        sveip.vannrett = true;
+        sveip.rad.setPointerCapture(hendelse.pointerId);
+        sveip.rad.style.transition = "none";
+      } else {
+        if (Math.abs(dy) > 10) sveip = null;
+        return;
+      }
     }
+    if (!hoyre) dx = Math.min(0, dx);
+
+    // Tyngre å dra forbi terskelen
+    const lengde = Math.abs(dx);
+    const x = lengde > SVEIP_TERSKEL ? SVEIP_TERSKEL + (lengde - SVEIP_TERSKEL) * 0.35 : lengde;
+    sveip.dx = dx;
+    sveip.rad.style.transform = "translateX(" + (dx < 0 ? -x : x) + "px)";
+
+    // Vis riktig flate bak (hake eller søppelkasse). Den lyser opp når sveipet vil telle.
+    const li = sveip.rad.parentElement;
+    li.classList.toggle("mot-venstre", dx < 0);
+    const klar = lengde > SVEIP_TERSKEL;
+    if (klar !== li.classList.contains("klar")) {
+      li.classList.toggle("klar", klar);
+      if (klar && navigator.vibrate) navigator.vibrate(8);
+    }
+  });
+
+  function avslutt(hendelse) {
+    if (!sveip || hendelse.pointerId !== sveip.id) return;
+    const s = sveip;
+    sveip = null;
+    if (!s.vannrett) return;
+
+    const li = s.rad.parentElement;
+    const teller = hendelse.type === "pointerup" && Math.abs(s.dx) > SVEIP_TERSKEL;
+    nettoppSveipet = true;
+
+    // venstre() kan stille et spørsmål først, og da står raden stille så lenge
+    const slettet = teller && s.dx < 0 && venstre(s.rad);
+    s.rad.style.transition = "transform .3s cubic-bezier(.2, .8, .2, 1)";
+    s.rad.style.transform = slettet ? "translateX(-100%)" : "";
+    if (teller && s.dx > 0) hoyre(s.rad);
+
+    if (!slettet) setTimeout(function () { li.classList.remove("klar", "mot-venstre"); }, 300);
+    setTimeout(function () { nettoppSveipet = false; }, 300);
   }
+  boks.addEventListener("pointerup", avslutt);
+  boks.addEventListener("pointercancel", avslutt);
 
-  // Tyngre å dra forbi terskelen
-  const lengde = Math.abs(dx);
-  const x = lengde > SVEIP_TERSKEL ? SVEIP_TERSKEL + (lengde - SVEIP_TERSKEL) * 0.35 : lengde;
-  sveip.dx = dx;
-  sveip.rad.style.transform = "translateX(" + (dx < 0 ? -x : x) + "px)";
-
-  // Vis riktig flate bak (hake eller søppelkasse). Den lyser opp når sveipet vil telle.
-  const li = sveip.rad.parentElement;
-  li.classList.toggle("mot-venstre", dx < 0);
-  const klar = lengde > SVEIP_TERSKEL;
-  if (klar !== li.classList.contains("klar")) {
-    li.classList.toggle("klar", klar);
-    if (klar && navigator.vibrate) navigator.vibrate(8);
-  }
-});
-
-function avsluttSveip(hendelse) {
-  if (!sveip || hendelse.pointerId !== sveip.id) return;
-  const s = sveip;
-  sveip = null;
-  if (!s.vannrett) return;
-
-  nettoppSveipet = true;
-  setTimeout(function () { nettoppSveipet = false; }, 300);
-
-  const li = s.rad.parentElement;
-  const teller = hendelse.type === "pointerup" && Math.abs(s.dx) > SVEIP_TERSKEL;
-  s.rad.style.transition = "transform .3s cubic-bezier(.2, .8, .2, 1)";
-
-  // Mot venstre: raden glir helt ut, og oppgaven slettes
-  if (teller && s.dx < 0) {
-    s.rad.style.transform = "translateX(-100%)";
-    const jobbId = aktivJobbId;
-    const angre = slettOppgave(jobbId, li.dataset.id);
-    visAngre("Oppgave slettet", angre);
-    setTimeout(function () { flyttOppgaver(jobbId); }, 220);
-    return;
-  }
-
-  // Ellers glir raden tilbake på plass
-  s.rad.style.transform = "";
-  if (teller) {
-    const boks = s.rad.querySelector(".avkrysning");
-    boks.checked = !boks.checked;
-    boks.dispatchEvent(new Event("change", { bubbles: true }));  // lagres som et vanlig trykk
-  }
-  setTimeout(function () { li.classList.remove("klar"); }, 300);
-}
-
-oppgaveBoks.addEventListener("pointerup", avsluttSveip);
-oppgaveBoks.addEventListener("pointercancel", avsluttSveip);
-
-// Stopp trykket som kommer rett etter et sveip
-oppgaveBoks.addEventListener("click", function (hendelse) {
-  if (nettoppSveipet) {
+  // Stopp trykket som kommer rett etter et sveip
+  boks.addEventListener("click", function (hendelse) {
+    if (!nettoppSveipet) return;
     hendelse.stopPropagation();
     hendelse.preventDefault();
     nettoppSveipet = false;
-  }
-}, true);
+  }, true);
+}
+
+// Oppgaver: høyre = huk av (eller fjern haken), venstre = slett
+kobleSveip(oppgaveBoks, ".oppgave", function (rad) {
+  const boks = rad.querySelector(".avkrysning");
+  boks.checked = !boks.checked;
+  boks.dispatchEvent(new Event("change", { bubbles: true }));  // lagres som et vanlig trykk
+}, function (rad) {
+  const jobbId = aktivJobbId;
+  visAngre("Oppgave slettet", slettOppgave(jobbId, rad.parentElement.dataset.id));
+  setTimeout(function () { flyttOppgaver(jobbId); }, 220);
+  return true;
+});
+
+// Jobber (både aktive og fullførte): venstre = slett, med spørsmål først
+["jobbliste", "fullfort-liste"].forEach(function (id) {
+  const ul = document.getElementById(id);
+  kobleSveip(ul, ".jobbrad", null, function (rad) {
+    if (!sporOgSlettJobb(rad.parentElement.dataset.id)) return false;
+    setTimeout(function () { glidPaPlass(ul, oppdaterAlt); }, 220);
+    return true;
+  });
+});
 
 
 // ===== Angre-melding nederst =====
@@ -968,6 +994,95 @@ document.getElementById("slett-oppgave").addEventListener("click", function () {
   visAngre("Oppgave slettet", slettOppgave(aktivJobbId, redigerOppgaveId));
   lukkArk();
   visJobb(false);
+});
+
+// ----- Område: gi nytt navn eller slette -----
+// Åpnes med de tre prikkene, eller ved å holde inne områdenavnet.
+const omradeArk = document.getElementById("omrade-ark");
+const omradeNavn = document.getElementById("omrade-navn");
+let valgtOmrade = "";
+
+// Arket har tre deler: "valg", "navn" og "slett". Bare én vises om gangen.
+function visOmradeDel(del) {
+  omradeArk.querySelectorAll("[data-del]").forEach(function (d) { d.hidden = d.dataset.del !== del; });
+}
+
+function apneOmrade(omrade) {
+  valgtOmrade = omrade;
+  visOmradeDel("valg");
+  document.getElementById("omrade-etikett").textContent = omrade;
+  apneArk(omradeArk, document.getElementById("omrade-nytt-navn"));
+}
+
+document.getElementById("omrade-nytt-navn").addEventListener("click", function () {
+  visOmradeDel("navn");
+  omradeNavn.value = valgtOmrade;
+  omradeNavn.focus();
+  omradeNavn.select();
+});
+
+omradeArk.addEventListener("submit", function (hendelse) {
+  hendelse.preventDefault();
+  if (arkLukkes()) return;
+  const navn = omradeNavn.value.trim();
+  if (!navn) return omradeNavn.focus();
+  if (navn !== valgtOmrade) visAngre("Område endret", byttOmrade(aktivJobbId, valgtOmrade, navn));
+  lukkArk();
+  visJobb(false);
+});
+
+function antallIValgtOmrade() {
+  const n = finnJobb(aktivJobbId).oppgaver.filter(function (o) { return o.omrade === valgtOmrade; }).length;
+  return n + (n === 1 ? " oppgave" : " oppgaver");
+}
+
+document.getElementById("omrade-slett").addEventListener("click", function () {
+  document.getElementById("omrade-sporsmal").textContent = "Hva skal skje med " + antallIValgtOmrade() + " i området?";
+  visOmradeDel("slett");
+});
+
+document.getElementById("omrade-flytt").addEventListener("click", function () {
+  if (arkLukkes()) return;
+  visAngre("Område slettet", byttOmrade(aktivJobbId, valgtOmrade, ""));
+  lukkArk();
+  visJobb(false);
+});
+
+document.getElementById("omrade-slett-alt").addEventListener("click", function () {
+  if (arkLukkes()) return;
+  const antall = antallIValgtOmrade();
+  if (!confirm("Slette «" + valgtOmrade + "» og " + antall + "?")) return;
+  visAngre("Område og " + antall + " slettet", slettOmrade(aktivJobbId, valgtOmrade));
+  lukkArk();
+  visJobb(false);
+});
+
+// Hold inne områdenavnet et halvt sekund
+let holdTimer = null;
+let holdStart = null;
+let nettoppHoldt = false;   // så det å slippe ikke også folder området
+
+function avbrytHold() { clearTimeout(holdTimer); }
+
+oppgaveBoks.addEventListener("pointerdown", function (hendelse) {
+  nettoppHoldt = false;
+  const knapp = hendelse.target.closest(".omrade-knapp");
+  if (!knapp || hendelse.button > 0) return;
+  holdStart = { x: hendelse.clientX, y: hendelse.clientY };
+  avbrytHold();
+  holdTimer = setTimeout(function () {
+    nettoppHoldt = true;
+    if (navigator.vibrate) navigator.vibrate(8);
+    apneOmrade(knapp.dataset.navn);
+  }, 500);
+});
+oppgaveBoks.addEventListener("pointermove", function (hendelse) {
+  if (holdStart && Math.hypot(hendelse.clientX - holdStart.x, hendelse.clientY - holdStart.y) > 10) avbrytHold();
+});
+window.addEventListener("pointerup", avbrytHold);
+window.addEventListener("pointercancel", avbrytHold);
+oppgaveBoks.addEventListener("contextmenu", function (hendelse) {
+  if (hendelse.target.closest(".omrade-knapp")) hendelse.preventDefault();
 });
 
 // Materiell: samme ark brukes til nytt og til å endre

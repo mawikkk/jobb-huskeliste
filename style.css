@@ -313,6 +313,20 @@ h1 {
   line-height: 1.1;
 }
 
+/* Adressen åpner Kart */
+.adresse {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: var(--trykk);
+  margin-bottom: -14px;
+  font-size: 14px;
+  color: var(--tekst-svak);
+}
+.adresse:active { color: var(--tekst); }
+.adresse .ikon { width: 16px; height: 16px; color: var(--lys); }
+
 /* Notat på jobben: vanlig tekst som kan skrives i */
 .jobbnotat {
   display: block;
@@ -672,6 +686,12 @@ button.materialrad:active { opacity: .6; }
 }
 .knapp-ferdig .ikon { width: 18px; height: 18px; color: var(--lys); }
 .knapp-ferdig:active { background: var(--flate); transform: scale(.98); }
+
+/* ===== Backup (nederst på Fullført) ===== */
+.backup { margin: 40px 20px 0; padding-top: 24px; border-top: 1px solid var(--linje); }
+.backup-knapper { display: flex; gap: 10px; margin-top: 16px; }
+.backup-knapper .knapp { flex: 1; }
+.knapp:disabled { opacity: .5; }
 
 /* ===== + knapp ===== */
 .pluss {

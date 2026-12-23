@@ -109,16 +109,7 @@ function visSkjerm() {
   lukkArk();
   window.scrollTo(0, 0);
 
-  // Riktig fane i bunnmenyen lyser. En jobb hører til "Jobber", eller "Fullført" hvis den er ferdig.
-  const ferdigJobb = skjerm === "jobb" && finnJobb(aktivJobbId).ferdig;
-  let menyvalg = skjerm;
-  if (skjerm === "jobb") menyvalg = ferdigJobb ? "fullfort" : "jobber";
-  document.querySelectorAll(".bunnmeny a").forEach(function (a) {
-    a.classList.toggle("aktiv", a.dataset.skjerm === menyvalg);
-  });
-
-  // + bare der man legger inn noe: jobblista og aktive jobber
-  document.querySelector(".pluss").hidden = !(skjerm === "jobber" || (skjerm === "jobb" && !ferdigJobb));
+  oppdaterMeny(skjerm);
 
   if (skjerm === "jobb") {
     document.getElementById("fane-oppgaver").checked = true;
@@ -131,6 +122,19 @@ function visSkjerm() {
     if (skjerm === "fullfort") visFullfort(true);
     visJobber(true);  // holder også telleren i bunnmenyen oppdatert
   }
+}
+
+function oppdaterMeny(skjerm) {
+  // Riktig fane i bunnmenyen lyser. En jobb hører til "Jobber", eller "Fullført" hvis den er ferdig.
+  const ferdigJobb = skjerm === "jobb" && finnJobb(aktivJobbId).ferdig;
+  let menyvalg = skjerm;
+  if (skjerm === "jobb") menyvalg = ferdigJobb ? "fullfort" : "jobber";
+  document.querySelectorAll(".bunnmeny a").forEach(function (a) {
+    a.classList.toggle("aktiv", a.dataset.skjerm === menyvalg);
+  });
+
+  // + bare der man legger inn noe: jobblista og aktive jobber
+  document.querySelector(".pluss").hidden = !(skjerm === "jobber" || (skjerm === "jobb" && !ferdigJobb));
 }
 
 
@@ -267,7 +271,8 @@ function visJobb(animerAlle) {
   visBilder(jobb);
   document.getElementById("jobb-navn").textContent = jobb.navn;
   const adresse = document.getElementById("jobb-adresse");
-  adresse.textContent = jobb.adresse;
+  document.getElementById("jobb-adresse-tekst").textContent = jobb.adresse;
+  adresse.href = kartLenke(jobb.adresse);
   adresse.hidden = !jobb.adresse;
 
   if (jobbNotat.value !== jobb.notat) jobbNotat.value = jobb.notat;
@@ -292,6 +297,14 @@ function visJobb(animerAlle) {
   }, animerAlle);
   document.getElementById("tom-materiell").hidden = materiell.length > 0;
   document.getElementById("antall-materiell").textContent = materiell.length || "";
+}
+
+// Apple Kart på iPhone, Google Maps ellers
+function kartLenke(adresse) {
+  const sok = encodeURIComponent(adresse);
+  return /iPhone|iPad|Macintosh/.test(navigator.userAgent)
+    ? "https://maps.apple.com/?q=" + sok
+    : "https://www.google.com/maps/search/?api=1&query=" + sok;
 }
 
 // Notatfeltet for jobben: ser ut som vanlig tekst, men kan skrives rett i.
@@ -587,9 +600,8 @@ function lukkBilder() {
 document.getElementById("lukk-bilde").addEventListener("click", lukkBilder);
 
 document.getElementById("slett-bilde").addEventListener("click", function () {
-  if (!confirm("Slette bildet?")) return;
   const nr = bildeNr;
-  fjernBilde(aktivJobbId, finnJobb(aktivJobbId).bilder[nr]);
+  visAngre("Bilde slettet", fjernBilde(aktivJobbId, finnJobb(aktivJobbId).bilder[nr]));
   const jobb = finnJobb(aktivJobbId);
   visBilder(jobb);
   if (jobb.bilder.length) apneBilder(Math.min(nr, jobb.bilder.length - 1));
@@ -605,7 +617,9 @@ document.getElementById("marker-ferdig").addEventListener("click", function () {
     const igjen = f.total - f.gjort;
     if (!confirm(igjen + (igjen === 1 ? " oppgave" : " oppgaver") + " er ikke huket av. Marker jobben som ferdig likevel?")) return;
   }
-  settJobbFerdig(aktivJobbId, true);
+  const jobbId = aktivJobbId;
+  settJobbFerdig(jobbId, true);
+  visAngre("Jobb fullført", function () { settJobbFerdig(jobbId, false); });
   location.hash = "#jobber";
 });
 
@@ -615,8 +629,8 @@ document.getElementById("gjenopprett-jobb").addEventListener("click", function (
 });
 
 document.getElementById("slett-jobb").addEventListener("click", function () {
-  if (!confirm("Slette jobben for godt? Dette kan ikke angres.")) return;
-  slettJobb(aktivJobbId);
+  if (!confirm("Slette jobben med alle oppgaver og bilder?")) return;
+  visAngre("Jobb slettet", slettJobb(aktivJobbId));
   location.hash = "#fullfort";
 });
 
@@ -745,8 +759,14 @@ document.getElementById("angre-knapp").addEventListener("click", function () {
 
 // Tegn skjermen man står på, på nytt
 function oppdaterAlt() {
-  if (aktivJobbId) return visJobb(false);
   visJobber(false);
+  if (aktivJobbId) {
+    if (!finnJobb(aktivJobbId)) return visSkjerm();   // jobben finnes ikke lenger
+    oppdaterMeny("jobb");
+    visJobb(false);
+    if (!bildevisning.hidden) apneBilder(bildeNr);
+    return;
+  }
   visSamletMateriell(false);
   visFullfort(false);
 }
@@ -1000,8 +1020,7 @@ materiellArk.addEventListener("submit", function (hendelse) {
 });
 
 document.getElementById("slett-materiell").addEventListener("click", function () {
-  if (!confirm("Slette materiellet?")) return;
-  slettMateriell(aktivJobbId, redigerMateriellId);
+  visAngre("Materiell slettet", slettMateriell(aktivJobbId, redigerMateriellId));
   lukkArk();
   visJobb(false);
 });
@@ -1022,6 +1041,75 @@ document.querySelector(".pluss").addEventListener("click", function () {
   } else {
     apneOppgave(null);
   }
+});
+
+
+// ===== Backup =====
+
+const eksporterKnapp = document.getElementById("eksporter");
+const importerKnapp = document.getElementById("importer");
+const velgBackup = document.getElementById("velg-backup");
+
+eksporterKnapp.addEventListener("click", async function () {
+  eksporterKnapp.disabled = true;
+  try {
+    const innhold = await lagBackup();
+    const dato = new Date().toLocaleDateString("sv-SE");   // 2026-12-23
+    await lagreFil(new File([innhold], "jobb-backup-" + dato + ".json", { type: "application/json" }));
+  } catch (feil) {
+    alert("Kunne ikke lage backup.");
+    console.error(feil);
+  }
+  eksporterKnapp.disabled = false;
+});
+
+// På telefon åpnes delingsmenyen ("Arkiver i Filer", AirDrop, e-post ...). På PC lastes filen ned.
+async function lagreFil(fil) {
+  const mobil = matchMedia("(pointer: coarse)").matches;
+  if (mobil && navigator.canShare && navigator.canShare({ files: [fil] })) {
+    try {
+      return await navigator.share({ files: [fil] });
+    } catch (feil) {
+      if (feil.name === "AbortError") return;   // brukeren lukket menyen
+      // Ellers: prøv vanlig nedlasting
+    }
+  }
+  const lenke = document.createElement("a");
+  lenke.href = URL.createObjectURL(fil);
+  lenke.download = fil.name;
+  document.body.appendChild(lenke);
+  lenke.click();
+  lenke.remove();
+  setTimeout(function () { URL.revokeObjectURL(lenke.href); }, 60000);
+}
+
+importerKnapp.addEventListener("click", function () { velgBackup.click(); });
+velgBackup.addEventListener("change", async function () {
+  const fil = velgBackup.files[0];
+  velgBackup.value = "";
+  if (!fil) return;
+
+  let backup;
+  try {
+    backup = lesBackup(await fil.text());
+  } catch (feil) {
+    console.error(feil);
+    return alert("Dette er ikke en backup fra denne appen.");
+  }
+  const antall = backup.jobber.length + (backup.jobber.length === 1 ? " jobb" : " jobber");
+  if (!confirm("Importere " + antall + "? Jobber som også finnes her, blir som i backupen. Resten beholdes.")) return;
+
+  importerKnapp.disabled = true;
+  try {
+    const angre = await importerBackup(backup);
+    vistGrid = "";
+    oppdaterAlt();
+    visAngre(antall + " importert", angre);
+  } catch (feil) {
+    alert("Importen feilet. Jobbene dine er ikke endret.");
+    console.error(feil);
+  }
+  importerKnapp.disabled = false;
 });
 
 

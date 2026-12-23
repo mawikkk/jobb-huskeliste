@@ -99,11 +99,19 @@ function settJobbFerdig(id, ferdig) {
   });
 }
 
-// Slett én jobb for godt. Bildene ryddes bort av ryddBilder() neste gang appen starter.
+// Slett én jobb. Returnerer en funksjon som angrer.
+// Bildene ryddes bort av ryddBilder() neste gang appen starter.
 function slettJobb(id) {
   const data = lesData();
-  data.jobber = data.jobber.filter(function (jobb) { return jobb.id !== id; });
+  const plass = data.jobber.findIndex(function (jobb) { return jobb.id === id; });
+  if (plass === -1) return function () {};
+  const jobb = data.jobber.splice(plass, 1)[0];
   lagreData(data);
+  return function angre() {
+    const naa = lesData();
+    naa.jobber.splice(plass, 0, jobb);
+    lagreData(naa);
+  };
 }
 
 // ----- Oppgaver -----
@@ -183,9 +191,7 @@ function endreMateriell(jobbId, materiellId, navn, antall, enhet) {
 }
 
 function slettMateriell(jobbId, materiellId) {
-  endreJobb(jobbId, function (jobb) {
-    jobb.materiell = jobb.materiell.filter(function (m) { return m.id !== materiellId; });
-  });
+  return taUt(jobbId, "materiell", function (m) { return m.id === materiellId; });
 }
 
 // Gjør "10m kabel 3G2,5" om til { antall: 10, enhet: "m", navn: "kabel 3G2,5" }.
@@ -294,9 +300,7 @@ function leggTilBilde(jobbId, bildeId) {
 
 // Ta bildet bort fra jobben. Selve bildefilen ryddes bort av ryddBilder().
 function fjernBilde(jobbId, bildeId) {
-  endreJobb(jobbId, function (jobb) {
-    jobb.bilder = jobb.bilder.filter(function (id) { return id !== bildeId; });
-  });
+  return taUt(jobbId, "bilder", function (id) { return id === bildeId; });
 }
 
 // Kjøres når appen starter: slett bildefiler som ingen jobb bruker lenger.
@@ -318,6 +322,92 @@ async function ryddBilder() {
   await bildeOperasjon("readwrite", function (lager) {
     ubrukte.forEach(function (id) { lager.delete(id); });
   });
+}
+
+// ----- Backup -----
+// Alt samles i én fil: jobbene som JSON, og bildene som tekst (data-URL).
+
+function blobTilTekst(blob) {
+  return new Promise(function (ok, feil) {
+    const leser = new FileReader();
+    leser.onload = function () { ok(leser.result); };
+    leser.onerror = function () { feil(leser.error); };
+    leser.readAsDataURL(blob);
+  });
+}
+
+// Lag backupfilen. Den bygges i biter, så mange bilder ikke blir én enorm tekst i minnet.
+async function lagBackup() {
+  const jobber = alleJobber();
+  const biter = ['{"app":"jobb-huskeliste","versjon":1,"laget":' + Date.now() + ',"jobber":' + JSON.stringify(jobber) + ',"bilder":{'];
+  let forste = true;
+  for (const jobb of jobber) {
+    for (const id of jobb.bilder) {
+      for (const nokkel of [id, id + "-mini"]) {
+        const blob = await hentBilde(nokkel);
+        if (!blob) continue;
+        biter.push((forste ? "" : ",") + JSON.stringify(nokkel) + ":" + JSON.stringify(await blobTilTekst(blob)));
+        forste = false;
+      }
+    }
+  }
+  biter.push("}}");
+  return new Blob(biter, { type: "application/json" });
+}
+
+// Les en backupfil og sjekk at den er vår. Kaster feil hvis ikke.
+function lesBackup(tekst) {
+  const fil = JSON.parse(tekst);
+  if (!fil || fil.app !== "jobb-huskeliste" || !Array.isArray(fil.jobber)) throw new Error("Ikke en backup fra denne appen");
+  return { jobber: fil.jobber.map(ryddImportertJobb), bilder: fil.bilder || {} };
+}
+
+// Bygg jobben opp på nytt med bare kjente felter, så en ødelagt fil ikke ødelegger appen
+function ryddImportertJobb(j) {
+  function id(verdi) { return /^[\w-]+$/.test(verdi) ? String(verdi) : lagId(); }
+  function tekst(verdi) { return typeof verdi === "string" ? verdi : ""; }
+  function liste(verdi) { return Array.isArray(verdi) ? verdi : []; }
+  function materiell(verdi) {
+    return liste(verdi).map(function (m) {
+      return { id: id(m.id), navn: tekst(m.navn), antall: Number(m.antall) > 0 ? Number(m.antall) : 1, enhet: tekst(m.enhet) || "stk" };
+    });
+  }
+  return {
+    id: id(j.id),
+    navn: tekst(j.navn) || "Uten navn",
+    adresse: tekst(j.adresse),
+    notat: tekst(j.notat),
+    bilder: liste(j.bilder).filter(function (b) { return /^[\w-]+$/.test(b); }),
+    farge: j.farge >= 1 && j.farge <= ANTALL_FARGER ? Math.floor(j.farge) : 1,
+    ferdig: j.ferdig === true,
+    ferdigDato: Number(j.ferdigDato) || null,
+    opprettet: Number(j.opprettet) || Date.now(),
+    foldet: liste(j.foldet).map(tekst),
+    oppgaver: liste(j.oppgaver).map(function (o) {
+      return { id: id(o.id), tekst: tekst(o.tekst), notat: tekst(o.notat), omrade: tekst(o.omrade), materiell: materiell(o.materiell), gjort: o.gjort === true };
+    }),
+    materiell: materiell(j.materiell)
+  };
+}
+
+// Legg inn backupen. Jobber som finnes fra før (samme id) blir som i backupen,
+// og andre jobber på telefonen beholdes. Returnerer en funksjon som angrer.
+async function importerBackup(backup) {
+  // Bildene først: feiler noe her, er jobbene urørt
+  for (const nokkel of Object.keys(backup.bilder)) {
+    if (!/^data:image\//.test(backup.bilder[nokkel])) continue;
+    const blob = await (await fetch(backup.bilder[nokkel])).blob();
+    await bildeOperasjon("readwrite", function (lager) { return lager.put(blob, nokkel); });
+  }
+  const data = lesData();
+  const forrige = JSON.stringify(data);
+  backup.jobber.forEach(function (jobb) {
+    const plass = data.jobber.findIndex(function (j) { return j.id === jobb.id; });
+    if (plass === -1) data.jobber.push(jobb);
+    else data.jobber[plass] = jobb;
+  });
+  lagreData(data);
+  return function angre() { lagreData(JSON.parse(forrige)); };
 }
 
 // ----- Områder -----

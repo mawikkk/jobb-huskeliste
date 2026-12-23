@@ -85,6 +85,7 @@ function tegnListe(ul, elementer, lagRad, animerAlle) {
 // Adressen bestemmer skjermen: "#jobber" = lista, "#jobb=<id>" = én jobb.
 
 let aktivJobbId = null;
+let apneNyOppgaveIJobb = null;   // id på en helt ny jobb, som skal åpnes med "Ny oppgave" klar
 
 function visSkjerm() {
   let skjerm = "jobber";
@@ -122,6 +123,8 @@ function visSkjerm() {
   if (skjerm === "jobb") {
     document.getElementById("fane-oppgaver").checked = true;
     visJobb(true);
+    if (apneNyOppgaveIJobb === aktivJobbId) apneNyOppgave();
+    apneNyOppgaveIJobb = null;
   } else {
     aktivJobbId = null;
     if (skjerm === "materiell") visSamletMateriell();
@@ -553,7 +556,8 @@ const nyJobbArk = document.getElementById("ny-jobb");
 const nyOppgaveArk = document.getElementById("ny-oppgave");
 
 function apneArk(ark, felt) {
-  lukkArk();
+  skjulArk(ark);   // et ark som er på vei ned, fjernes med en gang
+  ark.reset();
   arkBakgrunn.hidden = false;
   ark.hidden = false;
   (felt || ark.querySelector("input")).focus();  // tastaturet kommer opp med en gang
@@ -580,14 +584,37 @@ function kobleBrikker(beholder, felt, etterValg) {
   felt.addEventListener("input", function () { tegnBrikker(beholder, felt); });
 }
 
+// Lukk med animasjon: arket glir ned, bakgrunnen toner ut, og så skjules de.
+const ARK_UT = 260;   // millisekunder, samme som .lukker i style.css
+let arkTimer = null;
+
 function lukkArk() {
-  arkBakgrunn.hidden = true;
   document.getElementById("bildevisning").hidden = true;
+  if (arkBakgrunn.hidden || arkTimer) return;   // ingenting er åpent, eller det lukkes allerede
+  arkBakgrunn.classList.add("lukker");
+  document.querySelectorAll(".ark:not([hidden])").forEach(function (ark) {
+    ark.classList.add("lukker");
+    if (ark.contains(document.activeElement)) document.activeElement.blur();  // tastaturet ned
+  });
+  arkTimer = setTimeout(function () { skjulArk(null); }, ARK_UT);
+}
+
+// Skjul alle ark uten animasjon (unntatt det som eventuelt skal åpnes)
+function skjulArk(unntatt) {
+  clearTimeout(arkTimer);
+  arkTimer = null;
+  arkBakgrunn.classList.remove("lukker");
+  arkBakgrunn.hidden = true;
   document.querySelectorAll(".ark").forEach(function (ark) {
+    ark.classList.remove("lukker");
+    if (ark === unntatt) return;
     ark.hidden = true;
     ark.reset();
   });
 }
+
+// Trykker man to ganger på "Legg til", skal det ikke lagres to ganger
+function arkLukkes() { return arkTimer !== null; }
 
 document.querySelectorAll(".lukk-ark").forEach(function (knapp) {
   knapp.addEventListener("click", lukkArk);
@@ -597,36 +624,50 @@ document.addEventListener("keydown", function (hendelse) {
   if (hendelse.key === "Escape") lukkArk();
 });
 
-// Ny jobb: Enter lagrer, feltene tømmes, klar for neste
+// Ny jobb: arket glir ned, raden glir inn i lista, og så åpnes jobben
+// med "Ny oppgave" klar, så første oppgave kan skrives med en gang.
+const VIS_NY_RAD = 650;   // så lenge ser man den nye raden før jobben åpnes
+
 nyJobbArk.addEventListener("submit", function (hendelse) {
   hendelse.preventDefault();  // ikke last siden på nytt
+  if (arkLukkes()) return;
   const navn = document.getElementById("ny-jobb-navn");
   const adresse = document.getElementById("ny-jobb-adresse");
   if (!navn.value.trim()) return navn.focus();
 
-  lagJobb(navn.value, adresse.value);
-  nyJobbArk.reset();
-  navn.focus();
+  const jobb = lagJobb(navn.value, adresse.value);
+  lukkArk();
   visJobber(false);
+  const rad = document.querySelector('#jobbliste li[data-id="' + jobb.id + '"]');
+  rad.scrollIntoView({ block: "center" });
+
+  setTimeout(function () {
+    // Har du trykket deg et annet sted i mellomtiden, skjer ingenting
+    if (aktivJobbId || !document.getElementById("jobber").classList.contains("vis") || !arkBakgrunn.hidden) return;
+    apneNyOppgaveIJobb = jobb.id;
+    location.hash = "#jobb=" + jobb.id;
+  }, VIS_NY_RAD);
 });
 
-// Ny oppgave: Enter lagrer, feltet tømmes, klar for neste (under 5 sekunder).
-// Området blir stående, så man kan legge inn mange oppgaver i samme område på rad.
+// Ny oppgave: Enter lagrer og lukker arket (under 5 sekunder)
 const nyOppgaveTekst = document.getElementById("ny-oppgave-tekst");
 const nyOppgaveOmrade = document.getElementById("ny-oppgave-omrade");
 const nyOppgaveBrikker = document.getElementById("ny-oppgave-brikker");
 kobleBrikker(nyOppgaveBrikker, nyOppgaveOmrade, nyOppgaveTekst);
 
+function apneNyOppgave() {
+  apneArk(nyOppgaveArk, nyOppgaveTekst);
+  tegnBrikker(nyOppgaveBrikker, nyOppgaveOmrade);
+}
+
 nyOppgaveArk.addEventListener("submit", function (hendelse) {
   hendelse.preventDefault();
+  if (arkLukkes()) return;
   if (!nyOppgaveTekst.value.trim()) return nyOppgaveTekst.focus();
 
-  const oppgave = lagOppgave(aktivJobbId, nyOppgaveTekst.value, nyOppgaveOmrade.value);
-  nyOppgaveTekst.value = "";
-  nyOppgaveOmrade.value = oppgave.omrade;  // ryddet skrivemåte, f.eks. "Slusa"
-  nyOppgaveTekst.focus();
+  lagOppgave(aktivJobbId, nyOppgaveTekst.value, nyOppgaveOmrade.value);
+  lukkArk();
   visJobb(false);
-  tegnBrikker(nyOppgaveBrikker, nyOppgaveOmrade);
 });
 
 // Endre oppgave
@@ -699,20 +740,16 @@ function apneMateriell(materiellId) {
 
 materiellArk.addEventListener("submit", function (hendelse) {
   hendelse.preventDefault();
+  if (arkLukkes()) return;
   if (!materiellNavn.value.trim()) return materiellNavn.focus();
   const antall = lesAntall(materiellAntall.value);
 
   if (redigerMateriellId) {
     endreMateriell(aktivJobbId, redigerMateriellId, materiellNavn.value, antall, valgtEnhet);
-    lukkArk();
   } else {
-    // Nytt: tøm feltene og stå klar for neste
     lagMateriell(aktivJobbId, materiellNavn.value, antall, valgtEnhet);
-    materiellNavn.value = "";
-    materiellAntall.value = "";
-    velgEnhet("stk");
-    materiellNavn.focus();
   }
+  lukkArk();
   visJobb(false);
 });
 
@@ -735,8 +772,7 @@ document.querySelector(".pluss").addEventListener("click", function () {
   } else if (document.getElementById("fane-materiell").checked) {
     apneMateriell(null);
   } else {
-    apneArk(nyOppgaveArk, nyOppgaveTekst);
-    tegnBrikker(nyOppgaveBrikker, nyOppgaveOmrade);
+    apneNyOppgave();
   }
 });
 

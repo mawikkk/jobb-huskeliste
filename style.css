@@ -122,7 +122,11 @@ b { font-weight: 600; color: var(--tekst); }
 .rolig > .liste > li,
 .rolig > .omrade { animation: none; }
 .liste.rolig > li.ny,
-.rolig > .liste > li.ny { animation: inn .35s cubic-bezier(.2, .7, .2, 1) both; }
+.rolig > .liste > li.ny { animation: ny-rad .4s cubic-bezier(.2, .7, .2, 1) .12s both; }
+@keyframes ny-rad {
+  from { opacity: 0; transform: translateX(-36px); }
+  to   { opacity: 1; transform: none; }
+}
 
 /* ===== Toppen ===== */
 .topp {
@@ -669,6 +673,11 @@ button.materialrad:active { opacity: .6; }
 }
 @keyframes tone-inn { from { opacity: 0; } }
 @keyframes gli-opp { from { transform: translateY(100%); } }
+/* Lukking: glir ned og toner ut (tiden må passe med ARK_UT i app.js) */
+.ark.lukker { animation: gli-ned .26s cubic-bezier(.4, 0, .8, .4) both; pointer-events: none; }
+.ark-bakgrunn.lukker { animation: tone-ut .26s ease both; pointer-events: none; }
+@keyframes gli-ned { to { transform: translateY(100%); } }
+@keyframes tone-ut { to { opacity: 0; } }
 
 .ark .etikett { margin-bottom: 10px; }
 

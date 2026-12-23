@@ -29,6 +29,10 @@ function klargjorJobb(jobb) {
   delete jobb.bildeId;
   if (!jobb.notat) jobb.notat = "";
   if (!jobb.foldet) jobb.foldet = [];   // områder som er foldet sammen
+  // Før ble typen gjettet ut fra om jobben hadde områder. Gamle jobber beholder den typen.
+  if (jobb.type !== "service" && jobb.type !== "prosjekt") {
+    jobb.type = jobb.oppgaver.some(function (o) { return o.omrade; }) ? "prosjekt" : "service";
+  }
   jobb.oppgaver.forEach(function (o) { if (!o.materiell) o.materiell = []; });
 }
 
@@ -45,12 +49,13 @@ function lagId() {
 // ----- Jobber -----
 
 // Lag en ny jobb og lagre den. Returnerer jobben.
-function lagJobb(navn, adresse) {
+function lagJobb(navn, adresse, type) {
   const data = lesData();
   const jobb = {
     id: lagId(),
     navn: navn.trim(),
     adresse: (adresse || "").trim(),          // valgfritt
+    type: type || "service",                  // "service" eller "prosjekt"
     notat: "",                                // valgfritt, kan ha flere linjer
     bilder: [],                               // id-ene til bildene, selve bildene ligger i IndexedDB
     farge: (data.jobber.length % ANTALL_FARGER) + 1, // blå, lilla, rav, grønn, rosa, så på nytt
@@ -376,6 +381,8 @@ function ryddImportertJobb(j) {
     id: id(j.id),
     navn: tekst(j.navn) || "Uten navn",
     adresse: tekst(j.adresse),
+    type: j.type === "prosjekt" || j.type === "service" ? j.type
+      : liste(j.oppgaver).some(function (o) { return o.omrade; }) ? "prosjekt" : "service",
     notat: tekst(j.notat),
     bilder: liste(j.bilder).filter(function (b) { return /^[\w-]+$/.test(b); }),
     farge: j.farge >= 1 && j.farge <= ANTALL_FARGER ? Math.floor(j.farge) : 1,
@@ -488,7 +495,7 @@ function settOppgaveGjort(jobbId, oppgaveId, gjort) {
   });
 }
 
-// En jobb er et prosjekt hvis minst én oppgave har et område.
+// Typen velges når jobben lages, og kan endres senere.
 function erProsjekt(jobb) {
-  return jobb.oppgaver.some(function (oppgave) { return oppgave.omrade; });
+  return jobb.type === "prosjekt";
 }

@@ -307,6 +307,8 @@ h1 {
 }
 .jobbtopp .etikett { color: var(--lys); margin-bottom: 4px; }
 .jobbnavn {
+  cursor: pointer;             /* trykk = rediger jobben */
+  overflow-wrap: anywhere;
   font-size: 28px;
   font-weight: 750;
   letter-spacing: -0.025em;
@@ -701,6 +703,7 @@ button.materialrad:active { opacity: .6; }
 .backup { margin: 40px 20px 0; padding-top: 24px; border-top: 1px solid var(--linje); }
 .backup-knapper { display: flex; gap: 10px; margin-top: 16px; }
 .backup-knapper .knapp { flex: 1; }
+.versjon { margin-top: 28px; text-align: center; font-size: 13px; color: var(--tekst-svak); }
 .knapp:disabled { opacity: .5; }
 
 /* ===== + knapp ===== */
@@ -750,6 +753,9 @@ button.materialrad:active { opacity: .6; }
   color: var(--aksent);
 }
 .angre-melding button:active { opacity: .6; }
+
+/* Samme utseende, men under ark og angre-melding */
+.ny-versjon { z-index: 19; }
 
 /* ===== Bunnmeny ===== */
 .bunnmeny {
@@ -870,6 +876,29 @@ button.materialrad:active { opacity: .6; }
 .ark-antall { flex: none; width: 52px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ark-enhet { flex: none; min-width: 28px; font-size: 14px; color: var(--tekst-svak); }
 .ark-navn { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+
+/* Service / Prosjekt: to like store knapper */
+.typevalg { display: flex; gap: 10px; margin-top: 18px; }
+.typevalg button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--linje);   /* kantlinje, ikke skygge */
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--tekst-svak);
+  transition: background-color .15s, color .15s, transform .15s;
+}
+.typevalg button:active { transform: scale(.97); }
+.typevalg .valgt {
+  background: var(--aksent-dis);
+  box-shadow: inset 0 0 0 1.5px var(--aksent);
+  color: var(--aksent);
+}
 
 /* Valg i et ark: hele raden er en knapp */
 .arkvalg {

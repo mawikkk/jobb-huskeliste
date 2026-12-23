@@ -66,6 +66,7 @@ function lesAntall(tekst) {
 function typeTekst(jobb) {
   if (!erProsjekt(jobb)) return "Service";
   const n = antallOmrader(jobb);
+  if (n === 0) return "Prosjekt";
   return "Prosjekt · " + n + (n === 1 ? " område" : " områder");
 }
 
@@ -221,7 +222,7 @@ function visJobber(animerAlle) {
 
   tegnListe(document.getElementById("jobbliste"), jobber, function (jobb) {
     let detalj = typeTekst(jobb);
-    if (!erProsjekt(jobb) && jobb.adresse) detalj += " · " + jobb.adresse;
+    if (jobb.adresse && !(erProsjekt(jobb) && antallOmrader(jobb))) detalj += " · " + jobb.adresse;
     return jobbRad(jobb, detalj, "");
   }, animerAlle);
 }
@@ -801,7 +802,7 @@ function oppdaterAlt() {
 // ===== Ark (ny jobb, ny oppgave) =====
 
 const arkBakgrunn = document.getElementById("ark-bakgrunn");
-const nyJobbArk = document.getElementById("ny-jobb");
+const jobbArk = document.getElementById("jobb-ark");
 const oppgaveArk = document.getElementById("oppgave-ark");
 
 function apneArk(ark, felt) {
@@ -877,14 +878,62 @@ document.addEventListener("keydown", function (hendelse) {
 // med "Ny oppgave" klar, så første oppgave kan skrives med en gang.
 const VIS_NY_RAD = 650;   // så lenge ser man den nye raden før jobben åpnes
 
-nyJobbArk.addEventListener("submit", function (hendelse) {
+// Samme ark brukes til å redigere navn, adresse og type på jobben man er inne i.
+const jobbArkNavn = document.getElementById("jobb-ark-navn");
+const jobbArkAdresse = document.getElementById("jobb-ark-adresse");
+const jobbArkType = document.getElementById("jobb-ark-type");
+let redigerJobbId = null;   // null = ny jobb
+let valgtType = "service";
+
+function velgType(type) {
+  valgtType = type;
+  jobbArkType.querySelectorAll("button").forEach(function (b) {
+    b.classList.toggle("valgt", b.dataset.type === type);
+    b.setAttribute("aria-pressed", b.dataset.type === type);
+  });
+}
+jobbArkType.addEventListener("click", function (hendelse) {
+  const knapp = hendelse.target.closest("button");
+  if (knapp) velgType(knapp.dataset.type);
+});
+// Behold tastaturet oppe når man bytter type midt i skrivingen
+jobbArkType.addEventListener("mousedown", function (hendelse) { hendelse.preventDefault(); });
+
+function apneJobbArk(jobbId) {
+  const jobb = jobbId ? finnJobb(jobbId) : null;
+  redigerJobbId = jobb ? jobb.id : null;
+  velgType(jobb ? jobb.type : "service");
+  document.getElementById("jobb-ark-etikett").textContent = jobb ? "Rediger jobb" : "Ny jobb";
+  document.getElementById("jobb-ark-lagre").textContent = jobb ? "Lagre" : "Legg til";
+  // Ny: rett i navnefeltet. Rediger: ikke dra opp tastaturet før et felt trykkes på.
+  apneArk(jobbArk, jobb ? jobbArkType.querySelector(".valgt") : jobbArkNavn);
+  if (jobb) {
+    jobbArkNavn.value = jobb.navn;
+    jobbArkAdresse.value = jobb.adresse;
+  }
+}
+
+["rediger-jobb", "jobb-navn"].forEach(function (id) {
+  document.getElementById(id).addEventListener("click", function () { apneJobbArk(aktivJobbId); });
+});
+
+jobbArk.addEventListener("submit", function (hendelse) {
   hendelse.preventDefault();  // ikke last siden på nytt
   if (arkLukkes()) return;
-  const navn = document.getElementById("ny-jobb-navn");
-  const adresse = document.getElementById("ny-jobb-adresse");
-  if (!navn.value.trim()) return navn.focus();
+  if (!jobbArkNavn.value.trim()) return jobbArkNavn.focus();
 
-  const jobb = lagJobb(navn.value, adresse.value);
+  if (redigerJobbId) {
+    endreJobb(redigerJobbId, function (jobb) {
+      jobb.navn = jobbArkNavn.value.trim();
+      jobb.adresse = jobbArkAdresse.value.trim();
+      jobb.type = valgtType;
+    });
+    lukkArk();
+    visJobb(false);
+    return;
+  }
+
+  const jobb = lagJobb(jobbArkNavn.value, jobbArkAdresse.value, valgtType);
   lukkArk();
   visJobber(false);
   const rad = document.querySelector('#jobbliste li[data-id="' + jobb.id + '"]');
@@ -1150,7 +1199,7 @@ document.getElementById("materialliste").addEventListener("click", function (hen
 // + knappen: inne i en jobb legger den til på fanen du står på, ellers ny jobb
 document.querySelector(".pluss").addEventListener("click", function () {
   if (!aktivJobbId) {
-    apneArk(nyJobbArk);
+    apneJobbArk(null);
   } else if (document.getElementById("fane-materiell").checked) {
     apneMateriell(null);
   } else {
@@ -1232,10 +1281,62 @@ velgBackup.addEventListener("change", async function () {
 visSkjerm();
 ryddBilder().catch(function (feil) { console.error("Kunne ikke rydde bilder:", feil); });
 
-// Service worker (sw.js) gjør at appen virker uten nett.
+// ===== Oppdateringer =====
+// Service worker (sw.js) gjør at appen virker uten nett. En ny versjon lastes ned i
+// bakgrunnen og venter der til man trykker "Oppdater". Jobber og bilder røres ikke.
 // Virker bare når appen kjøres fra en server (http/https), ikke ved dobbeltklikk på filen.
+
+const nyVersjon = document.getElementById("ny-versjon");
+
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  navigator.serviceWorker.register("sw.js").catch(function (feil) {
-    console.error("Service worker feilet:", feil);
+  const sw = navigator.serviceWorker;
+  let registrering = null;
+  let oppdaterer = false;
+
+  // Er en ny versjon lastet ned og klar? (Uten controller er det første gang appen åpnes.)
+  function visHvisKlar() {
+    if (registrering.waiting && sw.controller) nyVersjon.hidden = false;
+  }
+
+  function sjekkOppdatering() {
+    if (!registrering || document.visibilityState !== "visible") return;
+    visHvisKlar();
+    registrering.update().catch(function () { /* uten nett: prøv igjen neste gang */ });
+  }
+
+  // updateViaCache "none": spør alltid nettet, ikke nettleserens egen cache
+  sw.register("sw.js", { updateViaCache: "none" }).then(function (r) {
+    registrering = r;
+    function folgMed(ny) {
+      if (ny) ny.addEventListener("statechange", visHvisKlar);
+    }
+    folgMed(r.installing);
+    r.addEventListener("updatefound", function () { folgMed(r.installing); });
+    sjekkOppdatering();
+  }).catch(function (feil) { console.error("Service worker feilet:", feil); });
+
+  // Appen åpnes igjen eller kommer tilbake i forgrunnen
+  document.addEventListener("visibilitychange", sjekkOppdatering);
+  window.addEventListener("pageshow", sjekkOppdatering);
+
+  document.getElementById("oppdater").addEventListener("click", function () {
+    oppdaterer = true;
+    nyVersjon.hidden = true;
+    if (registrering.waiting) registrering.waiting.postMessage("aktiver");
+    setTimeout(function () { location.reload(); }, 3000);   // i tilfelle beskjeden under uteblir
+  });
+
+  // Versjonen vises nederst på Fullført. Den som svarer, er den som leverte filene til appen.
+  function hentVersjon() {
+    if (sw.controller) sw.controller.postMessage("versjon");
+  }
+  sw.addEventListener("message", function (hendelse) {
+    if (hendelse.data && hendelse.data.versjon) document.getElementById("versjon").textContent = hendelse.data.versjon;
+  });
+  hentVersjon();
+
+  sw.addEventListener("controllerchange", function () {
+    if (oppdaterer) location.reload();
+    else hentVersjon();
   });
 }

@@ -159,6 +159,7 @@
           <h2 class="jobbnavn" id="jobb-navn"></h2>
           <a class="adresse" id="jobb-adresse" target="_blank" rel="noopener"><svg class="ikon"><use href="#i-nal"/></svg><span id="jobb-adresse-tekst"></span></a>
         </div>
+        <button class="ikonknapp" type="button" id="rediger-jobb" aria-label="Rediger jobb"><svg class="ikon"><use href="#i-mer"/></svg></button>
       </div>
 
       <!-- Notat for hele jobben. Lagres mens du skriver. -->
@@ -236,6 +237,7 @@
       </div>
       <input type="file" accept=".json,application/json" id="velg-backup" hidden>
     </section>
+    <p class="versjon tall" id="versjon"></p>
   </main>
 
   <!-- Bildevisning i fullskjerm -->
@@ -255,14 +257,18 @@
   <!-- Bakgrunn bak arkene -->
   <div class="ark-bakgrunn" id="ark-bakgrunn" hidden></div>
 
-  <!-- Ark for ny jobb (glir opp nederfra) -->
-  <form class="ark" id="ny-jobb" hidden autocomplete="off">
-    <p class="etikett">Ny jobb</p>
-    <input class="felt stort" id="ny-jobb-navn" placeholder="Navn, f.eks. Fru Hansen" enterkeyhint="done">
-    <input class="felt" id="ny-jobb-adresse" placeholder="Adresse (valgfritt)" enterkeyhint="done">
+  <!-- Ark for jobb: ny eller rediger -->
+  <form class="ark" id="jobb-ark" hidden autocomplete="off">
+    <p class="etikett" id="jobb-ark-etikett">Ny jobb</p>
+    <input class="felt stort" id="jobb-ark-navn" placeholder="Navn, f.eks. Fru Hansen" aria-label="Navn" enterkeyhint="done">
+    <input class="felt" id="jobb-ark-adresse" placeholder="Adresse (valgfritt)" aria-label="Adresse" enterkeyhint="done">
+    <div class="typevalg" id="jobb-ark-type">
+      <button type="button" data-type="service"><svg class="ikon"><use href="#i-hus"/></svg>Service</button>
+      <button type="button" data-type="prosjekt"><svg class="ikon"><use href="#i-bygg"/></svg>Prosjekt</button>
+    </div>
     <div class="ark-knapper">
       <button class="knapp rolig lukk-ark" type="button">Avbryt</button>
-      <button class="knapp" type="submit">Legg til</button>
+      <button class="knapp" type="submit" id="jobb-ark-lagre">Legg til</button>
     </div>
   </form>
 
@@ -342,6 +348,12 @@
   <div class="angre-melding" id="angre-melding" role="status" hidden>
     <span id="angre-tekst"></span>
     <button type="button" id="angre-knapp">Angre</button>
+  </div>
+
+  <!-- Vises når en ny versjon er lastet ned -->
+  <div class="angre-melding ny-versjon" id="ny-versjon" role="status" hidden>
+    <span>Ny versjon tilgjengelig</span>
+    <button type="button" id="oppdater">Oppdater</button>
   </div>
 
   <!-- + knapp nederst ved tommelen -->

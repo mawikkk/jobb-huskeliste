@@ -123,7 +123,7 @@ function visSkjerm() {
   if (skjerm === "jobb") {
     document.getElementById("fane-oppgaver").checked = true;
     visJobb(true);
-    if (apneNyOppgaveIJobb === aktivJobbId) apneNyOppgave();
+    if (apneNyOppgaveIJobb === aktivJobbId) apneOppgave(null);
     apneNyOppgaveIJobb = null;
   } else {
     aktivJobbId = null;
@@ -158,7 +158,7 @@ function visFullfort() {
 
 function visSamletMateriell() {
   const linjer = samletMateriell();
-  const antallJobber = aktiveJobber().filter(function (j) { return j.materiell.length; }).length;
+  const antallJobber = aktiveJobber().filter(function (j) { return alleMateriell(j).length; }).length;
 
   document.getElementById("samlet-oppsummering").innerHTML = linjer.length
     ? '<b class="tall">' + linjer.length + "</b> " + (linjer.length === 1 ? "linje" : "linjer") +
@@ -278,14 +278,20 @@ function visJobb(animerAlle) {
   oppdaterJobbFremdrift(jobb);
   document.getElementById("tom-oppgaver").hidden = jobb.oppgaver.length > 0;
 
-  // Materiell. Trykk på en linje for å endre den.
-  tegnListe(document.getElementById("materialliste"), jobb.materiell, function (m) {
-    return '<button type="button" class="materialrad" data-id="' + m.id + '">' +
-      '<span class="tittel">' + trygg(m.navn) + "</span>" +
+  // Materiell, både jobbens eget og det som ligger på oppgavene (da står oppgaven under navnet).
+  // Trykk på en linje for å endre den.
+  const materiell = alleMateriell(jobb);
+  tegnListe(document.getElementById("materialliste"), materiell, function (m) {
+    return '<button type="button" class="materialrad" data-id="' + m.id + '"' +
+        (m.oppgave ? ' data-oppgave="' + m.oppgave.id + '"' : "") + ">" +
+      '<span class="rad-tekst">' +
+        '<span class="tittel">' + trygg(m.navn) + "</span>" +
+        (m.oppgave ? '<span class="detalj">' + trygg(m.oppgave.tekst) + "</span>" : "") +
+      "</span>" +
       '<span class="antall">' + visAntall(m) + "</span></button>";
   }, animerAlle);
-  document.getElementById("tom-materiell").hidden = jobb.materiell.length > 0;
-  document.getElementById("antall-materiell").textContent = jobb.materiell.length || "";
+  document.getElementById("tom-materiell").hidden = materiell.length > 0;
+  document.getElementById("antall-materiell").textContent = materiell.length || "";
 }
 
 // Notatfeltet for jobben: ser ut som vanlig tekst, men kan skrives rett i.
@@ -385,7 +391,7 @@ oppgaveBoks.addEventListener("change", function (hendelse) {
 // Trykk på teksten: åpne oppgaven for å skrive notat / velge område
 oppgaveBoks.addEventListener("click", function (hendelse) {
   const knapp = hendelse.target.closest(".oppgave-tekst");
-  if (knapp) apneRediger(knapp.dataset.id);
+  if (knapp) apneOppgave(knapp.dataset.id);
 });
 
 
@@ -661,7 +667,7 @@ oppgaveBoks.addEventListener("click", function (hendelse) {
 
 const arkBakgrunn = document.getElementById("ark-bakgrunn");
 const nyJobbArk = document.getElementById("ny-jobb");
-const nyOppgaveArk = document.getElementById("ny-oppgave");
+const oppgaveArk = document.getElementById("oppgave-ark");
 
 function apneArk(ark, felt) {
   skjulArk(ark);   // et ark som er på vei ned, fjernes med en gang
@@ -757,57 +763,101 @@ nyJobbArk.addEventListener("submit", function (hendelse) {
   }, VIS_NY_RAD);
 });
 
-// Ny oppgave: Enter lagrer og lukker arket (under 5 sekunder)
-const nyOppgaveTekst = document.getElementById("ny-oppgave-tekst");
-const nyOppgaveOmrade = document.getElementById("ny-oppgave-omrade");
-const nyOppgaveBrikker = document.getElementById("ny-oppgave-brikker");
-kobleBrikker(nyOppgaveBrikker, nyOppgaveOmrade, nyOppgaveTekst);
+// Oppgave: samme ark brukes til ny og til å endre. Enter lagrer og lukker (under 5 sekunder).
+const oppgaveNavn = document.getElementById("oppgave-navn");
+const oppgaveNotat = document.getElementById("oppgave-notat");
+const oppgaveOmrade = document.getElementById("oppgave-omrade");
+const oppgaveBrikker = document.getElementById("oppgave-brikker");
+const oppgaveMateriell = document.getElementById("oppgave-materiell");
+const oppgaveMateriellListe = document.getElementById("oppgave-materiell-liste");
+let redigerOppgaveId = null;   // null = ny oppgave
+let arkMateriell = [];         // linjene i arket, lagres først når oppgaven lagres
+kobleBrikker(oppgaveBrikker, oppgaveOmrade, oppgaveOmrade);
 
-function apneNyOppgave() {
-  apneArk(nyOppgaveArk, nyOppgaveTekst);
-  tegnBrikker(nyOppgaveBrikker, nyOppgaveOmrade);
+function apneOppgave(oppgaveId) {
+  const o = oppgaveId && finnJobb(aktivJobbId).oppgaver.find(function (x) { return x.id === oppgaveId; });
+  apneArk(oppgaveArk, o ? oppgaveNotat : oppgaveNavn);
+  redigerOppgaveId = o ? o.id : null;
+  document.getElementById("oppgave-etikett").textContent = o ? "Oppgave" : "Ny oppgave";
+  document.getElementById("oppgave-lagre").textContent = o ? "Lagre" : "Legg til";
+  document.getElementById("slett-oppgave").hidden = !o;
+  if (o) {
+    oppgaveNavn.value = o.tekst;
+    oppgaveNotat.value = o.notat;
+    oppgaveOmrade.value = o.omrade;
+  }
+  arkMateriell = o ? o.materiell : [];
+  tegnArkMateriell();
+  tegnBrikker(oppgaveBrikker, oppgaveOmrade);
+  oppgaveArk.scrollTop = 0;
 }
 
-nyOppgaveArk.addEventListener("submit", function (hendelse) {
-  hendelse.preventDefault();
-  if (arkLukkes()) return;
-  if (!nyOppgaveTekst.value.trim()) return nyOppgaveTekst.focus();
+// Linjene under materiellfeltet: antall (kan endres), navn og kryss
+function tegnArkMateriell() {
+  oppgaveMateriellListe.innerHTML = arkMateriell.map(function (m) {
+    return '<li data-id="' + m.id + '">' +
+      '<input class="felt ark-antall" inputmode="decimal" enterkeyhint="done" aria-label="Antall" value="' + m.antall.toLocaleString("nb-NO") + '">' +
+      '<span class="ark-enhet">' + trygg(m.enhet) + "</span>" +
+      '<span class="ark-navn">' + trygg(m.navn) + "</span>" +
+      '<button type="button" class="ikonknapp" aria-label="Slett ' + trygg(m.navn) + '">' + ikon("kryss") + "</button></li>";
+  }).join("");
+}
 
-  lagOppgave(aktivJobbId, nyOppgaveTekst.value, nyOppgaveOmrade.value);
-  lukkArk();
-  visJobb(false);
+// Det som står i feltet blir en linje. Gir false hvis feltet er tomt.
+function leggTilArkMateriell() {
+  if (!oppgaveMateriell.value.trim()) return false;
+  arkMateriell.push(tolkMateriell(oppgaveMateriell.value));
+  oppgaveMateriell.value = "";
+  tegnArkMateriell();
+  return true;
+}
+
+// Enter i materiellfeltet lager en linje. Er feltet tomt, lagrer Enter oppgaven som ellers.
+oppgaveMateriell.addEventListener("keydown", function (hendelse) {
+  if (hendelse.key === "Enter" && leggTilArkMateriell()) hendelse.preventDefault();
+});
+document.getElementById("oppgave-materiell-pluss").addEventListener("click", function () {
+  leggTilArkMateriell();
+  oppgaveMateriell.focus();
 });
 
-// Endre oppgave
-const redigerArk = document.getElementById("rediger-oppgave");
-const redigerTekst = document.getElementById("rediger-tekst");
-const redigerNotat = document.getElementById("rediger-notat");
-const redigerOmrade = document.getElementById("rediger-omrade");
-const redigerBrikker = document.getElementById("rediger-brikker");
-let redigerId = null;
-kobleBrikker(redigerBrikker, redigerOmrade, redigerNotat);
+oppgaveMateriellListe.addEventListener("input", function (hendelse) {
+  const id = hendelse.target.closest("li").dataset.id;
+  arkMateriell.find(function (m) { return m.id === id; }).antall = lesAntall(hendelse.target.value);
+});
+oppgaveMateriellListe.addEventListener("keydown", function (hendelse) {
+  if (hendelse.key !== "Enter" || !hendelse.target.matches("input")) return;
+  hendelse.preventDefault();   // Enter i antall skal ikke lagre hele oppgaven
+  hendelse.target.blur();
+});
+oppgaveMateriellListe.addEventListener("click", function (hendelse) {
+  if (!hendelse.target.closest(".ikonknapp")) return;
+  const id = hendelse.target.closest("li").dataset.id;
+  arkMateriell = arkMateriell.filter(function (m) { return m.id !== id; });
+  tegnArkMateriell();
+});
 
-function apneRediger(oppgaveId) {
-  const oppgave = finnJobb(aktivJobbId).oppgaver.find(function (o) { return o.id === oppgaveId; });
-  if (!oppgave) return;
-  apneArk(redigerArk, redigerNotat);   // lukker andre ark og tømmer feltene først
-  redigerId = oppgaveId;
-  redigerTekst.value = oppgave.tekst;
-  redigerNotat.value = oppgave.notat;
-  redigerOmrade.value = oppgave.omrade;
-  tegnBrikker(redigerBrikker, redigerOmrade);
-}
-
-redigerArk.addEventListener("submit", function (hendelse) {
+oppgaveArk.addEventListener("submit", function (hendelse) {
   hendelse.preventDefault();
-  endreOppgave(aktivJobbId, redigerId, redigerTekst.value, redigerNotat.value, redigerOmrade.value);
+  if (arkLukkes()) return;
+  if (!oppgaveNavn.value.trim()) return oppgaveNavn.focus();
+  leggTilArkMateriell();   // ta med det som står i feltet, selv om man glemte Enter
+
+  const felter = {
+    tekst: oppgaveNavn.value,
+    notat: oppgaveNotat.value,
+    omrade: oppgaveOmrade.value,
+    materiell: arkMateriell
+  };
+  if (redigerOppgaveId) endreOppgave(aktivJobbId, redigerOppgaveId, felter);
+  else lagOppgave(aktivJobbId, felter);
   lukkArk();
   visJobb(false);
 });
 
 document.getElementById("slett-oppgave").addEventListener("click", function () {
   if (!confirm("Slette oppgaven?")) return;
-  slettOppgave(aktivJobbId, redigerId);
+  slettOppgave(aktivJobbId, redigerOppgaveId);
   lukkArk();
   visJobb(false);
 });
@@ -870,7 +920,9 @@ document.getElementById("slett-materiell").addEventListener("click", function ()
 
 document.getElementById("materialliste").addEventListener("click", function (hendelse) {
   const rad = hendelse.target.closest(".materialrad");
-  if (rad) apneMateriell(rad.dataset.id);
+  if (!rad) return;
+  if (rad.dataset.oppgave) apneOppgave(rad.dataset.oppgave);
+  else apneMateriell(rad.dataset.id);
 });
 
 // + knappen: inne i en jobb legger den til på fanen du står på, ellers ny jobb
@@ -880,7 +932,7 @@ document.querySelector(".pluss").addEventListener("click", function () {
   } else if (document.getElementById("fane-materiell").checked) {
     apneMateriell(null);
   } else {
-    apneNyOppgave();
+    apneOppgave(null);
   }
 });
 

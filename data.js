@@ -28,6 +28,7 @@ function klargjorJobb(jobb) {
   if (!jobb.bilder) jobb.bilder = jobb.bildeId ? [jobb.bildeId] : [];  // før: ett bilde av arket
   delete jobb.bildeId;
   if (!jobb.notat) jobb.notat = "";
+  jobb.oppgaver.forEach(function (o) { if (!o.materiell) o.materiell = []; });
 }
 
 // Skriv alle data tilbake.
@@ -106,27 +107,29 @@ function slettJobb(id) {
 // ----- Oppgaver -----
 
 // Legg til en oppgave nederst i jobben. Returnerer oppgaven.
-function lagOppgave(jobbId, tekst, omrade) {
+// felter = { tekst, notat, omrade, materiell }, bare tekst må være fylt ut
+function lagOppgave(jobbId, felter) {
   const oppgave = {
     id: lagId(),
-    tekst: tekst.trim(),
-    notat: "",                                  // valgfritt
-    omrade: ryddOmrade(finnJobb(jobbId), omrade), // valgfritt, f.eks. "Slusa"
+    tekst: felter.tekst.trim(),
+    notat: felter.notat.trim(),
+    omrade: ryddOmrade(finnJobb(jobbId), felter.omrade), // f.eks. "Slusa"
+    materiell: felter.materiell,                         // liste med { id, navn, antall, enhet }
     gjort: false
   };
   endreJobb(jobbId, function (jobb) { jobb.oppgaver.push(oppgave); });
   return oppgave;
 }
 
-// Endre tekst, notat og område på en oppgave.
-function endreOppgave(jobbId, oppgaveId, tekst, notat, omrade) {
-  const ryddet = ryddOmrade(finnJobb(jobbId), omrade);
+function endreOppgave(jobbId, oppgaveId, felter) {
+  const ryddet = ryddOmrade(finnJobb(jobbId), felter.omrade);
   endreJobb(jobbId, function (jobb) {
     const oppgave = jobb.oppgaver.find(function (o) { return o.id === oppgaveId; });
     if (!oppgave) return;
-    oppgave.tekst = tekst.trim() || oppgave.tekst;
-    oppgave.notat = notat.trim();
+    oppgave.tekst = felter.tekst.trim() || oppgave.tekst;
+    oppgave.notat = felter.notat.trim();
     oppgave.omrade = ryddet;
+    oppgave.materiell = felter.materiell;
   });
 }
 
@@ -170,13 +173,41 @@ function slettMateriell(jobbId, materiellId) {
   });
 }
 
+// Gjør "10m kabel 3G2,5" om til { antall: 10, enhet: "m", navn: "kabel 3G2,5" }.
+// "2 servicebryter" blir 2 stk, og uten tall blir det 1 stk.
+// Tall som hører til navnet røres ikke: "3G2,5 kabel", "16A automat", "16 mm rør".
+function tolkMateriell(tekst) {
+  tekst = tekst.trim().replace(/\s+/g, " ");
+  const enheter = { m: "m", meter: "m", stk: "stk", x: "stk", pk: "pk", pakke: "pk", pakker: "pk", rull: "rull", ruller: "rull" };
+  let antall = 1, enhet = "stk", navn = tekst;
+
+  const erMal = /^[\d.,]+ ?(mm2?|mm²|cm|a|v|w|kv|kw|ka|ma)( |$)/i.test(tekst);
+  const treff = /^(\d+(?:[.,]\d+)?) ?(?:(meter|m|stk|x|pakker|pakke|pk|ruller|rull)\.?)? (.+)$/i.exec(tekst);
+  if (treff && !erMal) {
+    antall = rundAv(parseFloat(treff[1].replace(",", "."))) || 1;
+    enhet = enheter[(treff[2] || "stk").toLowerCase()];
+    navn = treff[3];
+  }
+  return { id: lagId(), navn: navn, antall: antall, enhet: enhet };
+}
+
+// Alt materiell i en jobb: jobbens eget først, så det som ligger på oppgavene.
+// Linjer fra en oppgave får med seg oppgaven i feltet "oppgave".
+function alleMateriell(jobb) {
+  let linjer = jobb.materiell.slice();
+  jobb.oppgaver.forEach(function (o) {
+    linjer = linjer.concat(o.materiell.map(function (m) { return Object.assign({}, m, { oppgave: o }); }));
+  });
+  return linjer;
+}
+
 // Samlet materialliste: alle aktive jobber lagt sammen.
 // Like linjer (samme navn og enhet) blir én linje med summen.
 // Hver linje husker hvilke jobber den kommer fra.
 function samletMateriell() {
   const linjer = [];
   aktiveJobber().forEach(function (jobb) {
-    jobb.materiell.forEach(function (m) {
+    alleMateriell(jobb).forEach(function (m) {
       const nokkel = encodeURIComponent(m.navn.toLowerCase() + "|" + m.enhet);  // trygg som id
       let linje = linjer.find(function (l) { return l.id === nokkel; });
       if (!linje) {
@@ -184,7 +215,9 @@ function samletMateriell() {
         linjer.push(linje);
       }
       linje.antall = rundAv(linje.antall + m.antall);
-      linje.fra.push({ jobb: jobb, antall: m.antall });
+      const fra = linje.fra.find(function (f) { return f.jobb === jobb; });
+      if (fra) fra.antall = rundAv(fra.antall + m.antall);
+      else linje.fra.push({ jobb: jobb, antall: m.antall });
     });
   });
   // Alfabetisk, så det er lett å finne i bilen eller på lageret

@@ -5,7 +5,7 @@
 //
 // Øk tallet i CACHE når du vil tvinge alle til å laste alt på nytt.
 
-const CACHE = "jobb-huskeliste-v5";
+const CACHE = "jobb-huskeliste-v6";
 
 const FILER = [
   "./",

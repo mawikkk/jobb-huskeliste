@@ -13,12 +13,20 @@ function lesData() {
     return { versjon: 1, jobber: [] };
   }
   try {
-    return JSON.parse(tekst);
+    const data = JSON.parse(tekst);
+    data.jobber.forEach(klargjorJobb);
+    return data;
   } catch (feil) {
     // Ødelagte data: ikke krasj, men si fra i konsollen.
     console.error("Kunne ikke lese lagrede data:", feil);
     return { versjon: 1, jobber: [] };
   }
+}
+
+// Jobber laget i en eldre versjon av appen mangler nyere felter. Fyll dem ut.
+function klargjorJobb(jobb) {
+  if (!jobb.bilder) jobb.bilder = jobb.bildeId ? [jobb.bildeId] : [];  // før: ett bilde av arket
+  delete jobb.bildeId;
 }
 
 // Skriv alle data tilbake.
@@ -40,7 +48,7 @@ function lagJobb(navn, adresse) {
     id: lagId(),
     navn: navn.trim(),
     adresse: (adresse || "").trim(),          // valgfritt
-    bildeId: null,                            // valgfritt, kommer i steg 11
+    bilder: [],                               // id-ene til bildene, selve bildene ligger i IndexedDB
     farge: (data.jobber.length % ANTALL_FARGER) + 1, // blå, lilla, rav, grønn, rosa, så på nytt
     ferdig: false,
     opprettet: Date.now(),
@@ -86,10 +94,8 @@ function settJobbFerdig(id, ferdig) {
   });
 }
 
-// Slett én jobb for godt (også bildet av arket).
+// Slett én jobb for godt. Bildene ryddes bort av ryddBilder() neste gang appen starter.
 function slettJobb(id) {
-  const jobb = finnJobb(id);
-  if (jobb && jobb.bildeId) slettBilde(jobb.bildeId);
   const data = lesData();
   data.jobber = data.jobber.filter(function (jobb) { return jobb.id !== id; });
   lagreData(data);
@@ -188,9 +194,10 @@ function rundAv(tall) {
   return Math.round(tall * 100) / 100;
 }
 
-// ----- Bilder av arket -----
+// ----- Bilder -----
 // Bilder er for store for localStorage, så de ligger i IndexedDB (en større lagringsplass
-// i nettleseren). Jobben husker bare bildets id i feltet bildeId.
+// i nettleseren). Jobben husker bare bildenes id-er i lista "bilder".
+// Hvert bilde lagres to ganger: stort (id) og som liten miniatyr (id + "-mini").
 
 function apneBildeDb() {
   return new Promise(function (ok, feil) {
@@ -207,15 +214,18 @@ async function bildeOperasjon(modus, gjor) {
   return new Promise(function (ok, feil) {
     const tx = db.transaction("bilder", modus);
     const foresporsel = gjor(tx.objectStore("bilder"));
-    tx.oncomplete = function () { ok(foresporsel && foresporsel.result); };
-    tx.onerror = function () { feil(tx.error); };
+    tx.oncomplete = function () { db.close(); ok(foresporsel && foresporsel.result); };
+    tx.onabort = function () { db.close(); feil(tx.error); };   // f.eks. fullt lager
   });
 }
 
-// Lagre et bilde. Returnerer id-en.
-async function lagreBilde(blob) {
+// Lagre et bilde og miniatyren. Returnerer id-en.
+async function lagreBilde(blob, mini) {
   const id = lagId();
-  await bildeOperasjon("readwrite", function (lager) { return lager.put(blob, id); });
+  await bildeOperasjon("readwrite", function (lager) {
+    lager.put(mini, id + "-mini");
+    return lager.put(blob, id);
+  });
   return id;
 }
 
@@ -223,8 +233,41 @@ function hentBilde(id) {
   return bildeOperasjon("readonly", function (lager) { return lager.get(id); });
 }
 
-function slettBilde(id) {
-  return bildeOperasjon("readwrite", function (lager) { return lager.delete(id); });
+// Miniatyren. Eldre bilder har ingen, da brukes det store.
+async function hentMini(id) {
+  return (await hentBilde(id + "-mini")) || hentBilde(id);
+}
+
+function leggTilBilde(jobbId, bildeId) {
+  endreJobb(jobbId, function (jobb) { jobb.bilder.push(bildeId); });
+}
+
+// Ta bildet bort fra jobben. Selve bildefilen ryddes bort av ryddBilder().
+function fjernBilde(jobbId, bildeId) {
+  endreJobb(jobbId, function (jobb) {
+    jobb.bilder = jobb.bilder.filter(function (id) { return id !== bildeId; });
+  });
+}
+
+// Kjøres når appen starter: slett bildefiler som ingen jobb bruker lenger.
+async function ryddBilder() {
+  let jobber;
+  try {
+    // Leser direkte: er dataene borte eller ødelagt, skal INGEN bilder slettes
+    jobber = JSON.parse(localStorage.getItem(LAGRINGSNOKKEL)).jobber;
+    jobber.forEach(klargjorJobb);
+  } catch (feil) { return; }
+
+  const iBruk = new Set();
+  jobber.forEach(function (jobb) {
+    jobb.bilder.forEach(function (id) { iBruk.add(id); iBruk.add(id + "-mini"); });
+  });
+  const lagret = await bildeOperasjon("readonly", function (lager) { return lager.getAllKeys(); });
+  const ubrukte = lagret.filter(function (id) { return !iBruk.has(id); });
+  if (!ubrukte.length) return;
+  await bildeOperasjon("readwrite", function (lager) {
+    ubrukte.forEach(function (id) { lager.delete(id); });
+  });
 }
 
 // ----- Områder -----

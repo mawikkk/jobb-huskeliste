@@ -524,20 +524,37 @@ button.materialrad:active { opacity: .6; }
   font-variant-numeric: tabular-nums;
 }
 
-/* ===== Bilde av arket ===== */
-.arkbilde-rad { margin-top: 20px; }
-.arkbilde-rad .knapp .ikon { color: var(--lys); }
-.arkbilde {
-  display: block;
-  width: 100%;
-  height: 150px;
+/* ===== Bilder ===== */
+.bilder {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 20px;
+}
+.mini, .nytt-bilde {
+  aspect-ratio: 1;
+  min-width: 0;
   border-radius: 14px;
   overflow: hidden;
   background: var(--flate);
   transition: transform .15s;
 }
-.arkbilde:active { transform: scale(.98); }
-.arkbilde img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mini:active, .nytt-bilde:active { transform: scale(.95); }
+.mini img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mini img:not([src]) { visibility: hidden; }
+.nytt-bilde {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--linje);   /* kantlinje, ikke skygge */
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tekst-svak);
+}
+.nytt-bilde .ikon { color: var(--lys); }
 
 .bildevisning {
   position: fixed;
@@ -548,18 +565,25 @@ button.materialrad:active { opacity: .6; }
   background: #000;
   animation: tone-inn .2s ease both;
 }
-.bildevisning img {
+/* Sidene ligger på rad og "klikker" på plass når man sveiper */
+.bildestripe {
   flex: 1;
   min-height: 0;
-  width: 100%;
-  object-fit: contain;
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
+.bildestripe::-webkit-scrollbar { display: none; }
+.bildeside { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.bildeside img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.bildeside img:not([src]) { visibility: hidden; }
 .bildevisning-knapper {
   display: flex;
   gap: 10px;
   padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
 }
-.bildevisning-knapper .luft { flex: 1; }
+.bildevisning-knapper .luft { flex: 1; align-self: center; text-align: center; font-size: 15px; color: #E8EEF8; }
 /* Alltid lyse knapper på svart, også i lyst tema */
 .bildevisning .knapp.rolig { color: #E8EEF8; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
 .bildevisning .knapp.fare { color: #F29CA8; }

@@ -264,7 +264,7 @@ function visJobb(animerAlle) {
   document.getElementById("gjenopprett-jobb").hidden = !jobb.ferdig;
   document.getElementById("slett-jobb").hidden = !jobb.ferdig;
 
-  visArkbilde(jobb);
+  visBilder(jobb);
   document.getElementById("jobb-navn").textContent = jobb.navn;
   const adresse = document.getElementById("jobb-adresse");
   adresse.textContent = jobb.adresse;
@@ -362,86 +362,167 @@ oppgaveBoks.addEventListener("click", function (hendelse) {
 });
 
 
-// ===== Bilde av arket =====
+// ===== Bilder =====
 
-const bildevisning = document.getElementById("bildevisning");
-const bildevalg = document.getElementById("bildevalg");
-let lastetBildeId = null;   // bildet som allerede vises, så det ikke lastes på nytt hver gang
-let bildeUrl = null;
+const bildeGrid = document.getElementById("bilder");
+let vistGrid = "";       // hvilke bilder rutenettet viser nå, så det ikke tegnes på nytt uten grunn
+let miniUrler = {};      // bilde-id -> adresse til miniatyren
 
-async function visArkbilde(jobb) {
-  const leggTil = document.getElementById("legg-til-bilde");
-  const vis = document.getElementById("vis-bilde");
-  leggTil.hidden = !!jobb.bildeId;
-  vis.hidden = !jobb.bildeId;
-  if (!jobb.bildeId || jobb.bildeId === lastetBildeId) return;
-
-  const blob = await hentBilde(jobb.bildeId);
-  if (aktivJobbId !== jobb.id) return;   // brukeren har gått videre mens bildet ble hentet
-  if (!blob) {                           // bildet finnes ikke lenger
-    leggTil.hidden = false;
-    vis.hidden = true;
-    return;
+// Hent et bilde fra lageret og vis det i <img>
+async function fyllBilde(img, hent, id, urler) {
+  if (!urler[id]) {
+    const blob = await hent(id);
+    if (!blob || !img.isConnected) return;   // bildet mangler, eller brukeren har gått videre
+    if (!urler[id]) urler[id] = URL.createObjectURL(blob);
   }
-  if (bildeUrl) URL.revokeObjectURL(bildeUrl);
-  bildeUrl = URL.createObjectURL(blob);
-  lastetBildeId = jobb.bildeId;
-  document.getElementById("arkbilde-liten").src = bildeUrl;
-  document.getElementById("arkbilde-stor").src = bildeUrl;
+  img.src = urler[id];
 }
 
-// Gjør bildet mindre før lagring (maks 1600 px, JPEG), så telefonen ikke fylles opp.
-// Et mobilbilde på 4–5 MB blir da ca. 200–400 kB, og teksten på arket er fortsatt lesbar.
+function slippUrler(urler) {
+  Object.keys(urler).forEach(function (id) { URL.revokeObjectURL(urler[id]); });
+}
+
+// Rutenettet inne i jobben
+function visBilder(jobb) {
+  const nokkel = jobb.id + ":" + jobb.bilder.join(",");
+  if (nokkel === vistGrid) return;
+  const sammeJobb = vistGrid.indexOf(jobb.id + ":") === 0;
+  vistGrid = nokkel;
+  if (!sammeJobb) {
+    slippUrler(miniUrler);
+    miniUrler = {};
+  }
+
+  bildeGrid.querySelectorAll(".mini").forEach(function (m) { m.remove(); });
+  jobb.bilder.forEach(function (id, nr) {
+    const knapp = document.createElement("button");
+    knapp.type = "button";
+    knapp.className = "mini";
+    knapp.setAttribute("aria-label", "Åpne bilde " + (nr + 1));
+    const img = document.createElement("img");
+    img.alt = "";
+    knapp.appendChild(img);
+    knapp.addEventListener("click", function () { apneBilder(nr); });
+    bildeGrid.insertBefore(knapp, document.getElementById("ta-bilde"));
+    fyllBilde(img, hentMini, id, miniUrler);
+  });
+}
+
+// Tegn bildet i en ny størrelse (lengste side = maks piksler) som JPEG
+function tegnBilde(bilde, maks, kvalitet) {
+  return new Promise(function (ok, feil) {
+    const skala = Math.min(1, maks / Math.max(bilde.width, bilde.height));
+    const lerret = document.createElement("canvas");
+    lerret.width = Math.max(1, Math.round(bilde.width * skala));
+    lerret.height = Math.max(1, Math.round(bilde.height * skala));
+    lerret.getContext("2d").drawImage(bilde, 0, 0, lerret.width, lerret.height);
+    lerret.toBlob(function (blob) { blob ? ok(blob) : feil(new Error("Kunne ikke lage bilde")); }, "image/jpeg", kvalitet);
+  });
+}
+
+// Gjør bildet mindre før lagring, så telefonen ikke fylles opp. Et mobilbilde på 4–5 MB
+// blir ca. 200–400 kB (maks 1600 px), og teksten på et ark er fortsatt lesbar.
 function krympBilde(fil) {
   return new Promise(function (ok, feil) {
     const bilde = new Image();
     const url = URL.createObjectURL(fil);
-    bilde.onload = function () {
-      const skala = Math.min(1, 1600 / Math.max(bilde.width, bilde.height));
-      const lerret = document.createElement("canvas");
-      lerret.width = Math.round(bilde.width * skala);
-      lerret.height = Math.round(bilde.height * skala);
-      lerret.getContext("2d").drawImage(bilde, 0, 0, lerret.width, lerret.height);
+    bilde.onload = async function () {
+      try {
+        ok({ stort: await tegnBilde(bilde, 1600, 0.8), mini: await tegnBilde(bilde, 360, 0.7) });
+      } catch (e) { feil(e); }
       URL.revokeObjectURL(url);
-      lerret.toBlob(function (blob) { blob ? ok(blob) : feil(new Error("Kunne ikke lage bilde")); }, "image/jpeg", 0.8);
     };
     bilde.onerror = function () { URL.revokeObjectURL(url); feil(new Error("Kunne ikke lese bildet")); };
     bilde.src = url;
   });
 }
 
-document.getElementById("legg-til-bilde").addEventListener("click", function () { bildevalg.click(); });
-document.getElementById("bytt-bilde").addEventListener("click", function () { bildevalg.click(); });
-document.getElementById("vis-bilde").addEventListener("click", function () { bildevisning.hidden = false; });
-document.getElementById("lukk-bilde").addEventListener("click", function () { bildevisning.hidden = true; });
+// To filvelgere: én åpner kameraet, én åpner bilderullen (flere om gangen)
+[["ta-bilde", "velg-kamera"], ["hent-bilder", "velg-rull"]].forEach(function (par) {
+  const velger = document.getElementById(par[1]);
+  document.getElementById(par[0]).addEventListener("click", function () { velger.click(); });
 
-// Nytt bilde valgt (eller tatt med kameraet)
-bildevalg.addEventListener("change", async function () {
-  const fil = bildevalg.files[0];
-  bildevalg.value = "";   // så samme bilde kan velges igjen senere
-  if (!fil) return;
-  const jobbId = aktivJobbId;
-  try {
-    const nyId = await lagreBilde(await krympBilde(fil));
-    const gammelId = finnJobb(jobbId).bildeId;
-    endreJobb(jobbId, function (jobb) { jobb.bildeId = nyId; });
-    if (gammelId) slettBilde(gammelId);
-    bildevisning.hidden = true;
-    if (aktivJobbId === jobbId) visJobb(false);
-  } catch (feil) {
-    alert("Bildet kunne ikke lagres. Prøv et annet bilde.");
-    console.error(feil);
-  }
+  velger.addEventListener("change", async function () {
+    const filer = Array.from(velger.files);
+    velger.value = "";   // så samme bilde kan velges igjen senere
+    const jobbId = aktivJobbId;
+    let feilet = 0;
+    // Ett og ett, så telefonen ikke går tom for minne
+    for (const fil of filer) {
+      try {
+        const b = await krympBilde(fil);
+        leggTilBilde(jobbId, await lagreBilde(b.stort, b.mini));
+        if (aktivJobbId === jobbId) visBilder(finnJobb(jobbId));
+      } catch (feil) {
+        feilet++;
+        console.error(feil);
+      }
+    }
+    if (feilet) alert(feilet + (feilet === 1 ? " bilde" : " bilder") + " kunne ikke lagres.");
+  });
 });
 
-document.getElementById("fjern-bilde").addEventListener("click", function () {
-  if (!confirm("Fjerne bildet av arket?")) return;
-  const jobb = finnJobb(aktivJobbId);
-  if (jobb.bildeId) slettBilde(jobb.bildeId);
-  endreJobb(aktivJobbId, function (j) { j.bildeId = null; });
-  lastetBildeId = null;
+
+// ----- Fullskjerm: sveip sidelengs mellom bildene -----
+
+const bildevisning = document.getElementById("bildevisning");
+const bildestripe = document.getElementById("bildestripe");
+let storeUrler = {};
+let bildeNr = 0;
+
+function apneBilder(nr) {
+  const bilder = finnJobb(aktivJobbId).bilder;
+  bildestripe.innerHTML = bilder.map(function (id, i) {
+    return '<div class="bildeside"><img alt="Bilde ' + (i + 1) + '" data-id="' + id + '"></div>';
+  }).join("");
+  bildevisning.hidden = false;
+  bildestripe.scrollLeft = nr * bildestripe.clientWidth;
+  visBildeNr(nr);
+}
+
+// Oppdater "2 av 5" og last bildet pluss naboene (ikke alle på en gang)
+function visBildeNr(nr) {
+  const sider = bildestripe.querySelectorAll("img");
+  bildeNr = Math.max(0, Math.min(nr, sider.length - 1));
+  document.getElementById("bildeteller").textContent = (bildeNr + 1) + " av " + sider.length;
+  for (let i = bildeNr - 1; i <= bildeNr + 1; i++) {
+    if (sider[i] && !sider[i].src) fyllBilde(sider[i], hentBilde, sider[i].dataset.id, storeUrler);
+  }
+}
+
+bildestripe.addEventListener("scroll", function () {
+  if (bildevisning.hidden) return;
+  const nr = Math.round(bildestripe.scrollLeft / bildestripe.clientWidth);
+  if (nr !== bildeNr) visBildeNr(nr);
+});
+
+// Piltaster på PC
+document.addEventListener("keydown", function (hendelse) {
+  if (bildevisning.hidden) return;
+  const steg = { ArrowLeft: -1, ArrowRight: 1 }[hendelse.key];
+  if (!steg) return;
+  hendelse.preventDefault();
+  bildestripe.scrollTo({ left: (bildeNr + steg) * bildestripe.clientWidth, behavior: "smooth" });
+});
+
+function lukkBilder() {
+  if (bildevisning.hidden) return;
   bildevisning.hidden = true;
-  visJobb(false);
+  bildestripe.innerHTML = "";
+  slippUrler(storeUrler);
+  storeUrler = {};
+}
+
+document.getElementById("lukk-bilde").addEventListener("click", lukkBilder);
+
+document.getElementById("slett-bilde").addEventListener("click", function () {
+  if (!confirm("Slette bildet?")) return;
+  const nr = bildeNr;
+  fjernBilde(aktivJobbId, finnJobb(aktivJobbId).bilder[nr]);
+  const jobb = finnJobb(aktivJobbId);
+  visBilder(jobb);
+  if (jobb.bilder.length) apneBilder(Math.min(nr, jobb.bilder.length - 1));
+  else lukkBilder();
 });
 
 
@@ -589,7 +670,7 @@ const ARK_UT = 260;   // millisekunder, samme som .lukker i style.css
 let arkTimer = null;
 
 function lukkArk() {
-  document.getElementById("bildevisning").hidden = true;
+  lukkBilder();
   if (arkBakgrunn.hidden || arkTimer) return;   // ingenting er åpent, eller det lukkes allerede
   arkBakgrunn.classList.add("lukker");
   document.querySelectorAll(".ark:not([hidden])").forEach(function (ark) {
@@ -779,6 +860,7 @@ document.querySelector(".pluss").addEventListener("click", function () {
 
 // ===== Start =====
 visSkjerm();
+ryddBilder().catch(function (feil) { console.error("Kunne ikke rydde bilder:", feil); });
 
 // Service worker (sw.js) gjør at appen virker uten nett.
 // Virker bare når appen kjøres fra en server (http/https), ikke ved dobbeltklikk på filen.

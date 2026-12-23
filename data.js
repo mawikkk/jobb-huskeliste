@@ -27,6 +27,7 @@ function lesData() {
 function klargjorJobb(jobb) {
   if (!jobb.bilder) jobb.bilder = jobb.bildeId ? [jobb.bildeId] : [];  // før: ett bilde av arket
   delete jobb.bildeId;
+  if (!jobb.notat) jobb.notat = "";
 }
 
 // Skriv alle data tilbake.
@@ -48,6 +49,7 @@ function lagJobb(navn, adresse) {
     id: lagId(),
     navn: navn.trim(),
     adresse: (adresse || "").trim(),          // valgfritt
+    notat: "",                                // valgfritt, kan ha flere linjer
     bilder: [],                               // id-ene til bildene, selve bildene ligger i IndexedDB
     farge: (data.jobber.length % ANTALL_FARGER) + 1, // blå, lilla, rav, grønn, rosa, så på nytt
     ferdig: false,

@@ -270,6 +270,9 @@ function visJobb(animerAlle) {
   adresse.textContent = jobb.adresse;
   adresse.hidden = !jobb.adresse;
 
+  if (jobbNotat.value !== jobb.notat) jobbNotat.value = jobb.notat;
+  tilpassNotat();
+
   // Oppgaver, gruppert etter område
   tegnOppgaver(jobb, animerAlle);
   oppdaterJobbFremdrift(jobb);
@@ -284,6 +287,30 @@ function visJobb(animerAlle) {
   document.getElementById("tom-materiell").hidden = jobb.materiell.length > 0;
   document.getElementById("antall-materiell").textContent = jobb.materiell.length || "";
 }
+
+// Notatfeltet for jobben: ser ut som vanlig tekst, men kan skrives rett i.
+const jobbNotat = document.getElementById("jobb-notat");
+
+// Feltet blir akkurat så høyt som teksten
+function tilpassNotat() {
+  jobbNotat.style.height = "auto";
+  jobbNotat.style.height = jobbNotat.scrollHeight + "px";
+}
+
+jobbNotat.addEventListener("input", function () {
+  endreJobb(aktivJobbId, function (jobb) { jobb.notat = jobbNotat.value; });
+  tilpassNotat();
+});
+
+// Bare mellomrom og tomme linjer teller som tomt
+jobbNotat.addEventListener("blur", function () {
+  if (!aktivJobbId || jobbNotat.value.trim()) return;
+  jobbNotat.value = "";
+  endreJobb(aktivJobbId, function (jobb) { jobb.notat = ""; });
+  tilpassNotat();
+});
+
+window.addEventListener("resize", function () { if (aktivJobbId) tilpassNotat(); });
 
 // Oppgaver uten område øverst, så én seksjon per område (SLUSA, KONTOR 104 ...)
 function tegnOppgaver(jobb, animerAlle) {

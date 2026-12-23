@@ -313,7 +313,30 @@ h1 {
   line-height: 1.1;
 }
 
-.framdrift { margin-top: 24px; }
+/* Notat på jobben: vanlig tekst som kan skrives i */
+.jobbnotat {
+  display: block;
+  width: 100%;
+  min-height: var(--trykk);
+  margin-top: 10px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tekst);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  transition: border-color .2s;
+}
+.jobbnotat::placeholder { color: var(--tekst-svak); opacity: 1; }
+.jobbnotat:focus { border-bottom-color: var(--lys); }
+
+.framdrift { margin-top: 14px; }
 .framdrift .tekstlinje {
   display: flex;
   justify-content: space-between;
